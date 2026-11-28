@@ -204,8 +204,8 @@ It packages an already-built target executable and previously generated dependen
 It refuses to overwrite an existing archive or checksum.
 
 Each bundle contains the executable, project README, changelog, both project licenses,
-third-party notices, `docs/cli-contract.md`, and `BUILD-INFO.txt`.
-The current script does not include the other documentation guides.
+third-party notices, all six Markdown guides under `docs/`, and `BUILD-INFO.txt`.
+The Cargo source package also includes the complete `docs/` directory.
 Build information records the target, source revision, lockfile hash, and tool versions.
 
 The script extracts its own archive, checks file hashes, and tests the extracted executable.

@@ -102,9 +102,12 @@ $grepFiles = [ordered]@{
     'THIRD-PARTY-NOTICES.txt' = (
         Join-Path $grepRoot 'target/THIRD-PARTY-NOTICES.txt'
     )
-    'docs/cli-contract.md' = (
-        Join-Path $grepRoot 'docs/cli-contract.md'
-    )
+    'docs/README.md' = (Join-Path $grepRoot 'docs/README.md')
+    'docs/architecture.md' = (Join-Path $grepRoot 'docs/architecture.md')
+    'docs/cli-contract.md' = (Join-Path $grepRoot 'docs/cli-contract.md')
+    'docs/search-engine.md' = (Join-Path $grepRoot 'docs/search-engine.md')
+    'docs/performance.md' = (Join-Path $grepRoot 'docs/performance.md')
+    'docs/development.md' = (Join-Path $grepRoot 'docs/development.md')
 }
 
 foreach ($grepSource in $grepFiles.Values) {

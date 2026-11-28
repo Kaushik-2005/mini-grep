@@ -19,7 +19,7 @@ include = [
     "benches/**",
     "proptest-regressions/**",
     "README.md",
-    "docs/cli-contract.md",
+    "docs/**",
     "CHANGELOG.md",
 ]
 

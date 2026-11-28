@@ -610,7 +610,7 @@ See [configuration](cli-contract.md#configuration).
 
 Binary artifacts currently come from a manual workflow and expire after 14 days.
 Automatic GitHub Release publication, crates.io publication, WinGet distribution, and archive signatures are not configured.
-The new guides are not yet included in binary packaging; that script includes only the CLI contract.
+Source packages and binary archives include all six documentation files under `docs/`.
 See [release](development.md#release-and-distribution).
 
 ### Evidence limits
