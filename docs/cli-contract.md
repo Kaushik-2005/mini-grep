@@ -210,3 +210,415 @@ notes and a documented migration path.
 
 Completion tests verify script generation and expected content.
 Interactive behavior in each target shell requires separate validation.
+
+## CLI reference
+
+Use `mini-grep --help` for generated help. Use `--version` or `-V` for the package version.
+`-h` hides filenames; it does not display help.
+
+### Commands and arguments
+
+| Form | Behavior |
+|---|---|
+| `mini-grep [OPTIONS] <PATTERN> [PATH]` | Search one optional positional target. |
+| `mini-grep [OPTIONS] (-e <PATTERN> \| -f <FILE>)... [PATH]` | Search with explicit pattern sources. |
+| `mini-grep --files [OPTIONS] [PATH]` | List candidate files without searching their contents. |
+| `mini-grep config show [--no-config]` | Print resolved configuration defaults as JSON. |
+| `mini-grep config path` | Print the absolute local configuration path as encoded JSON. |
+| `mini-grep completions <SHELL>` | Generate bash, zsh, fish, or powershell completion text. |
+
+Utility names must be the first argument. `mini-grep -- config show` searches for `config` in the file `show`.
+There is at most one positional target. Use repeated `--files-from` sources for multiple roots.
+Patterns must be UTF-8. File paths use native operating-system strings.
+
+Without a target, search uses piped stdin or the current directory when stdin is a terminal.
+If stdin supplies patterns, the omitted search target becomes the current directory.
+An explicit target `-` means stdin. An entry `-` inside a path list means a literal filename.
+
+### Matching
+
+| Option | Effect |
+|---|---|
+| `-F`, `--fixed-strings` | Treat patterns as literal text. Regex is the default. |
+| `-i`, `--ignore-case` | Use Unicode-aware case-insensitive matching. |
+| `-S`, `--smart-case` | Ignore case unless any pattern contains an uppercase character. |
+| `-w`, `--word-regexp` | Require word boundaries around a match. |
+| `-x`, `--line-regexp` | Require a match across the complete line. |
+| `-v`, `--invert-match` | Select lines that match none of the patterns. |
+| `-e`, `--regexp PATTERN` | Add a pattern; repeat as needed. |
+| `-f`, `--file FILE` | Read UTF-8 patterns, one per line; `-` reads stdin. |
+
+Patterns combine with OR before inversion. An empty pattern is valid.
+An empty pattern file adds no patterns. A blank line adds an empty pattern.
+See [search semantics](search-engine.md) for spans and zero-width matches.
+
+### Discovery and input
+
+| Option | Effect |
+|---|---|
+| `--hidden` | Include hidden files and directories. |
+| `--no-ignore` | Disable supported ignore-file rules. |
+| `--no-ignore-vcs` | Disable Git rules while retaining `.ignore` rules. |
+| `-g`, `--glob GLOB` | Add a path override; prefix with `!` to exclude. Later matching overrides win. |
+| `--type TYPE` | Include a built-in file type; repeat to include more. |
+| `--type-not TYPE` | Exclude a built-in type; exclusions take precedence. |
+| `-L`, `--follow` | Follow symbolic links. Broken links and loops can produce errors. |
+| `--max-depth DEPTH` | Limit traversal depth; the root has depth zero. |
+| `--max-filesize BYTES` | Include files up to this size, inclusive. Supply an integer without unit suffixes. |
+| `--files` | List filtered candidate paths. |
+| `--files-from FILE` | Read target paths, one per line; repeat or use `-` for stdin. |
+| `--text` | Disable NUL-based binary detection. UTF-8 validation still applies. |
+
+Path lists preserve whitespace and duplicates. Empty entries are ignored.
+Relative entries resolve from the current directory. Newline-containing paths cannot be represented in a path list.
+See [discovery](search-engine.md#filesystem-discovery) and [input processing](search-engine.md#input-processing).
+
+### Context, limits, and execution
+
+| Option | Effect |
+|---|---|
+| `-A`, `--after-context NUM` | Include following context lines. |
+| `-B`, `--before-context NUM` | Include preceding context lines. |
+| `-C`, `--context NUM` | Set both context counts. Explicit `-A` or `-B` overrides its respective side. |
+| `-m`, `--max-count NUM` | Limit selected lines in each input. |
+| `--max-results NUM` | Limit selected lines across the search. |
+| `-j`, `--threads NUM` | Set worker count; default is 1. Zero is invalid. |
+| `--sort none\|path` | Keep discovery order or collect and sort candidate paths. Default is `none`. |
+| `-q`, `--quiet` | Suppress records and stop after a selected line. |
+
+Limits count selected lines, not occurrences or context lines. Zero limits skip search work.
+Following context can continue after the selected-line limit.
+Quiet searches and global result limits use sequential execution. Stdin also uses sequential execution.
+Context is used for ordinary line output; count, path, and match-only modes do not render context.
+
+### Output and configuration
+
+| Option | Effect |
+|---|---|
+| `-n`, `--line-number` | Print one-based line numbers. |
+| `--column` | Print one-based byte columns and line numbers. |
+| `-H`, `--with-filename` | Include filenames; this is the default. |
+| `-h`, `--no-filename` | Omit filenames from line and count records. |
+| `--heading` | Group line or match-only records beneath filenames. |
+| `-0`, `--null` | Use NUL filename separators in supported terminal records. |
+| `-l`, `--files-with-matches` | Print paths with selected lines. |
+| `--files-without-match` | Print paths with no selected lines. |
+| `-c`, `--count` | Print selected-line counts per input. |
+| `--count-matches` | Print match-span counts per input. |
+| `-o`, `--only-matching` | Print each nonempty matching span. |
+| `--color auto\|always\|never` | Select terminal color policy; default is `auto`. |
+| `--json` | Write JSON Lines records instead of terminal records. |
+| `--stats` | Write search counters and elapsed time. |
+| `--no-config` | Ignore `.mini-grep.json` for this invocation. |
+
+See [output formatting](cli-contract.md#output-formatting) for records and [configuration](cli-contract.md#configuration) for precedence.
+
+### Conflicts and exit status
+
+`-i` conflicts with `-S`. `-w` conflicts with `-x`.
+`-H` conflicts with `-h`. `--heading` conflicts with `-h` and `-0`.
+Path-only, count, and match-only result modes are mutually exclusive.
+`--count-matches` and `-o` conflict with inversion.
+`--stats` conflicts with `-q` and `--files`.
+`--files` rejects content-search options, patterns, context, and selection limits.
+Stdin cannot supply patterns, path lists, and searchable content simultaneously.
+
+JSON ignores human formatting settings. Existing argument conflicts still apply before output selection.
+Invalid argument combinations return status 2.
+
+| Status | Meaning |
+|---|---|
+| 0 | The requested result mode selected a result, or a utility succeeded. |
+| 1 | The search selected no results. |
+| 2 | A usage or operational error occurred. |
+
+For `--files-without-match`, a path without matching lines is a selected result.
+Recoverable errors take precedence over successful results, including errors encountered before a quiet-mode match.
+Broken-pipe behavior is specified in [error handling](cli-contract.md#error-handling).
+
+### Examples
+
+Terminal command (run from repository root):
+```powershell
+mini-grep --no-config -F -n -h Rust tests/fixtures/text/demo.txt
+mini-grep --no-config -e Rust -e ownership src
+mini-grep --no-config -g '*.rs' --sort path -j 4 Rust src
+mini-grep --no-config -C 1 --json Rust tests/fixtures/text/demo.txt
+mini-grep --no-config --files --type rust src
+mini-grep --no-config -- '-needle' notes.txt
+```
+
+The last example requires a user-created `notes.txt` file.
+The [compatibility contract](cli-contract.md) defines stable command and JSON behavior.
+Source: [argument syntax](../src/cli/args.rs), [validation](../src/cli/config.rs), and [utility dispatch](../src/cli/mod.rs).
+
+## Configuration
+
+mini-grep reads an optional `.mini-grep.json` file from the current working directory.
+It does not search parent directories or the home directory.
+There is no application environment-variable configuration layer or custom `--config` path option.
+Source: [file loader](../src/config/file.rs), [CLI merge](../src/cli/mod.rs), and [utility commands](../src/cli/commands.rs).
+
+### Format and defaults
+
+The file must be a UTF-8 JSON object.
+Only these fields are supported:
+
+| Field | Accepted value | Built-in default | CLI override |
+|---|---|---|---|
+| `threads` | Positive integer | `1` | `-j`, `--threads` |
+| `color` | `"auto"`, `"always"`, `"never"` | `"auto"` | `--color` |
+| `sort` | `"none"`, `"path"` | `"none"` | `--sort` |
+
+File: `.mini-grep.json` in the working directory
+```json
+{
+  "threads": 4,
+  "color": "auto",
+  "sort": "path"
+}
+```
+
+Every field is optional. Missing or `null` fields retain built-in defaults.
+Unknown fields, duplicate fields, invalid types, zero threads, and unsupported enum values are errors.
+Comments and trailing commas are not supported JSON syntax.
+A missing file is allowed. Other read failures and malformed configuration stop the invocation.
+
+### Precedence
+
+1. An explicit CLI value wins.
+2. A supplied configuration field overrides its built-in default.
+3. Otherwise, the built-in default applies.
+
+An explicit CLI value equal to the built-in default still overrides the file.
+For example, `-j 1` overrides a configured value of 4.
+`--no-config` bypasses loading the file entirely, including malformed contents.
+Search help and version output do not require valid configuration.
+
+Configuration supplies only defaults for the three supported settings.
+It does not supply patterns, targets, ignore rules, or output result modes.
+The [CLI reference](cli-contract.md#cli-reference) owns the remaining option defaults and behavior.
+
+### Utilities
+
+Terminal command (run from repository root):
+```powershell
+mini-grep config show
+mini-grep config show --no-config
+mini-grep config path
+```
+
+`config show` prints the resolved `threads`, `color`, and `sort` settings as one JSON document.
+With `--no-config`, it prints built-in defaults.
+It is not a dump of every search option.
+
+`config path` prints an absolute path using the tagged path-encoding representation.
+It does not read or validate that file, so it also works when the file is malformed or absent.
+These utilities do not create or modify configuration files.
+Their JSON output is a standalone document, not a versioned search event stream.
+
+Utility commands must come first in the argument list.
+Use `config show --no-config`, rather than placing `--no-config` before `config`.
+See the [compatibility contract](cli-contract.md) for utility grammar and path encodings.
+
+## Output formatting
+
+Output adapters receive structured execution events. They do not decide which text matches.
+Source: [terminal.rs](../src/output/terminal.rs), [json.rs](../src/output/json.rs), [color.rs](../src/output/color.rs), and [stats.rs](../src/output/stats.rs).
+
+### Terminal records
+
+Filenames are included by default. Line numbers are optional.
+`--column` adds line numbers and one-based byte columns.
+Selected-line fields use `:`. Context-line fields use `-`.
+Separated context groups use a `--` record.
+
+| Mode | Record content |
+|---|---|
+| Default | Selected full lines and requested context. |
+| `-o` | Each nonempty match span; offsets refer to the original line. |
+| `-c` | Selected-line count per input. |
+| `--count-matches` | Match-span count per input. |
+| `-l` | Each path with a selected line. |
+| `--files-without-match` | Each path with no selected lines. |
+| `--files` | Each candidate file path, without searching. |
+| `-q` | No result records. |
+
+`--heading` prints a filename before that input's visible line or match-only records.
+Headers appear lazily; an input without visible records does not receive an empty heading.
+Blank lines separate visible input groups.
+Heading formatting does not replace count or path records.
+
+### Filenames
+
+Ordinary terminal output uses path display formatting, which can replace non-UTF-8 bytes.
+`-h` omits filenames from line and count records. `-H` explicitly includes them.
+These flags do not turn path-listing records into content records.
+
+`-0` replaces the filename separator with NUL in supported records.
+Path-only records terminate with NUL. Content records still terminate with LF.
+On Unix, NUL filename output writes native path bytes.
+On other platforms, this terminal encoding requires a lossless UTF-8 path; unrepresentable paths produce an output error.
+Use JSON for explicit native-path encoding.
+
+NUL output does not change path-list input syntax.
+See [input processing](search-engine.md#input-processing) for that limitation.
+
+### Highlighting and terminal compatibility
+
+`--color auto` enables highlighting for a suitable terminal stream.
+`always` forces it. `never` disables it.
+Matching nonempty spans use bold red ANSI sequences.
+Context text and empty spans have no match highlight.
+The color writer validates byte spans before slicing UTF-8 text.
+
+The stream adapter uses `anstream`. Redirected output under automatic policy does not receive forced match colors.
+Raw line text is not a terminal-sanitization format; control characters can affect terminal display.
+Prefer machine-readable output when consuming untrusted content programmatically.
+
+### JSON Lines and statistics
+
+`--json` writes compact UTF-8 objects, one completed record per LF.
+It uses a plain writer and ignores terminal color, heading, filename, line-number, column, and NUL presentation settings.
+Argument conflicts remain enforced before rendering.
+Quiet mode suppresses JSON result records too.
+
+The current schema version is 1. Events include `begin`, `line`, `match`, `count`, `path`, `group_break`, and `summary`.
+Paths use tagged encodings. Stdin has its own source kind.
+Counts use decimal strings where the schema represents `u128` values.
+A `begin` record does not prove that an input completed successfully.
+No per-input end record is emitted.
+
+The [CLI compatibility contract](cli-contract.md#json-lines) owns field definitions and compatibility rules.
+Consumers must not depend on object field order.
+An I/O failure can leave an incomplete final record.
+
+With `--stats`, terminal summaries go to stderr. JSON summaries go to stdout.
+Counters track inputs started, inputs with selected lines, selected lines, match spans, and recoverable errors.
+Elapsed time excludes writing the summary and the final flush.
+Context lines do not increase selected-line or match counters.
+Statistics are optional and can be incomplete when a fatal failure stops the run.
+See [error handling](cli-contract.md#error-handling) for broken pipes and partial results.
+
+## Error handling
+
+[AppError](../src/error.rs) preserves operation context and underlying error sources.
+[app.rs](../src/app.rs) determines recovery policy. [main.rs](../src/main.rs) handles fatal diagnostics and exit status.
+
+### Error boundaries
+
+| Boundary | Examples | Policy |
+|---|---|---|
+| Syntax and validation | Unknown option, invalid count, conflicting flags. | Stop with status 2; clap can print usage. |
+| Setup | Invalid configuration, unreadable pattern source, invalid regex, invalid path list. | Stop before searching inputs. |
+| Discovery | Missing root, traversal failure, unreadable ignore file, link loop. | Report and continue eligible inputs; final status 2. |
+| File input | Open failure, read failure, invalid UTF-8. | Keep prior records and continue other inputs; final status 2. |
+| Cancellation | Ctrl+C cancellation request. | Stop cooperatively with status 2. |
+| Output | Failed write or flush. | Stop; apply broken-pipe policy when appropriate. |
+| Diagnostics | Failed stderr write. | Stop with status 2. |
+| Worker setup | Thread creation or worker coordination failure. | Stop scheduling and terminate with an operational error. |
+
+Production paths use `Result` for ordinary failures.
+Contextual variants retain the path and `io::Error` for file operations.
+Pattern, configuration, signal, and worker errors retain their underlying causes.
+Do not replace these errors with a generic string that loses their source.
+
+### Partial results and diagnostics
+
+Recoverable failures do not retract stdout records already written.
+A failed input does not prevent other eligible inputs from producing results.
+Plain-text diagnostics go to stderr, including during JSON output.
+Fatal application diagnostics use the `mini-grep:` prefix.
+Underlying operating-system wording can vary by platform and language.
+
+An error encountered before a quiet-mode match still requires status 2.
+Quiet mode stops early, so it cannot report errors in unprocessed inputs.
+Default binary skipping is a policy decision, not an operational error.
+
+Optional statistics count discovery errors in the application and file open/read errors at the execution boundary.
+This avoids counting one propagated failure twice.
+Partial input counters remain available after recoverable failures.
+Fatal setup, cancellation, or output failures do not guarantee a final summary.
+
+### Broken pipes and termination
+
+A closed stdout pipe is handled without a panic.
+It returns status 0 unless an earlier operational error already requires status 2.
+This permits consumers to stop reading results early.
+A diagnostic stream failure requires status 2 even when stdout closes normally.
+
+The first Ctrl+C requests cancellation. A second Ctrl+C exits immediately with status 2.
+Cooperative shutdown can wait for blocked operating-system I/O.
+See [concurrency](architecture.md#cancellation) for worker cleanup and polling.
+
+The [CLI reference](cli-contract.md#conflicts-and-exit-status) defines normal success and no-result statuses.
+[Testing](development.md#testing) describes failure-injection and platform coverage.
+
+## Limitations
+
+These constraints describe the current implementation.
+They are not all defects, and no completion date is promised for planned features.
+
+### Search and input
+
+- Content must be UTF-8. There is no transcoding or arbitrary-byte search mode.
+- `--text` disables NUL detection but retains UTF-8 validation.
+- Matching is line-based. Regex expressions do not span multiple input lines.
+- Backreferences and look-around are unsupported.
+- Unicode normalization and locale-specific collation are not applied.
+- Columns use byte positions, not Unicode characters, grapheme clusters, or terminal cells.
+- A complete line is buffered. Very long lines can require substantial memory.
+- Pattern files and path lists are loaded before searching.
+- Path lists cannot represent filenames containing LF and do not accept NUL-delimited input.
+
+See [search engine](search-engine.md), [input processing](search-engine.md#input-processing), and [memory management](performance.md#memory-management).
+
+### Filesystem and execution
+
+- Search accepts one positional target. Multiple roots require path-list sources.
+- Parent-directory and global Git ignore discovery are disabled.
+- File aliases are not deduplicated by identity.
+- Path sorting uses native platform order and collects all candidate paths.
+- Queue bounds limit event counts, not total bytes.
+- Quiet mode, stdin, and global result limits use sequential execution.
+- Cancellation cannot reliably interrupt an operating-system I/O call already in progress.
+
+See [filesystem discovery](search-engine.md#filesystem-discovery) and [concurrency](architecture.md#concurrency).
+
+### Output and compatibility
+
+- Ordinary terminal path display can replace non-UTF-8 bytes.
+- Non-Unix NUL terminal path output requires lossless UTF-8; JSON provides tagged native-path encodings instead.
+- Raw text can contain terminal control characters.
+- JSON has no per-input completion record. A `begin` record does not prove successful completion.
+- An output failure can leave an incomplete final JSON record.
+- Fatal failures do not guarantee a statistics summary.
+- Binary skipping can preserve earlier results without producing a final count record.
+
+See [output formatting](cli-contract.md#output-formatting), [error handling](cli-contract.md#error-handling), and the [CLI contract](cli-contract.md).
+
+### Unimplemented and experimental features
+
+No TUI, index, memory-mapped input, timeout option, input encoding option, or `--type-list` command is implemented.
+Proposed names in planning material are not accepted CLI options.
+The chunked reader is a benchmark-only counting prototype, not a selectable production reader.
+See [planned TUI](architecture.md#terminal-interface-planned) and [optimization experiments](performance.md#optimization-experiments).
+
+Configuration supports only local `threads`, `color`, and `sort` defaults.
+There is no configuration inheritance, environment override layer, or custom config-path option.
+See [configuration](cli-contract.md#configuration).
+
+Binary artifacts currently come from a manual workflow and expire after 14 days.
+Automatic GitHub Release publication, crates.io publication, WinGet distribution, and archive signatures are not configured.
+The new guides are not yet included in binary packaging; that script includes only the CLI contract.
+See [release](development.md#release-and-distribution).
+
+### Evidence limits
+
+Performance results cover recorded workloads and conditions, not every platform or dataset.
+Source-tree contents change as the repository grows.
+Memory figures are developer-reported Windows measurements, separate from the final timing suite.
+Selected non-UTF-8 filesystem fixtures cannot run where the filesystem rejects those names.
+Windows symlink tests depend on system capability.
+
+Use [performance](performance.md) and [testing](development.md#testing) to assess these limits.

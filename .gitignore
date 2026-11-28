@@ -8,5 +8,5 @@
 *.md
 
 !README.md
-!docs/cli-contract.md
+!docs/*.md
 !CHANGELOG.md
