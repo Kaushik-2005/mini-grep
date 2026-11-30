@@ -150,15 +150,11 @@ Use [release verification](development.md#release-and-distribution) to test pack
 
 ## Release and distribution
 
-The current source version is 0.2.0, in release preparation. It has not yet been published.
-Its [changelog entry](../CHANGELOG.md) lists the terminal display and help changes.
-Build 0.2.0 workflow artifacts from the final release commit and verify them before publishing its tag.
-Keep the published download links below on v0.1.0 until v0.2.0 is available.
-
-[mini-grep v0.1.0](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) was published on 2026-11-30.
-It targets commit `7aa379bb7090a157885d3472378e3e3d2e6b81ba`.
+[mini-grep v0.2.0](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.2.0) was published on 2026-11-30.
+It targets commit `bc7e7bdd5f1f126f99e230a85d2714dd53e9013f`.
 The release provides four platform archives and four matching SHA-256 checksum files.
 See the [changelog](../CHANGELOG.md) for its features and limitations.
+The [v0.1.0 release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) remains available for users who need the previous version.
 The workflow builds artifacts; publishing those files to GitHub Releases is a separate manual step.
 No crates.io package, WinGet package, or automatic installer is configured.
 
@@ -188,15 +184,15 @@ Custom Cargo installation settings can change the location.
 
 ### Binary downloads
 
-Open the [published release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) or use a platform link below.
+Open the [published release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.2.0) or use a platform link below.
 Prebuilt binaries do not require Rust or Cargo.
 
 | Platform | Archive | Checksum |
 |---|---|---|
-| Windows x64 | [ZIP](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-pc-windows-msvc.zip) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-pc-windows-msvc.zip.sha256) |
-| Linux x64 | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
-| macOS Intel | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-apple-darwin.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-apple-darwin.tar.gz.sha256) |
-| macOS Apple Silicon | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-aarch64-apple-darwin.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-aarch64-apple-darwin.tar.gz.sha256) |
+| Windows x64 | [ZIP](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.2.0/mini-grep-0.2.0-x86_64-pc-windows-msvc.zip) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.2.0/mini-grep-0.2.0-x86_64-pc-windows-msvc.zip.sha256) |
+| Linux x64 | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.2.0/mini-grep-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.2.0/mini-grep-0.2.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+| macOS Intel | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.2.0/mini-grep-0.2.0-x86_64-apple-darwin.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.2.0/mini-grep-0.2.0-x86_64-apple-darwin.tar.gz.sha256) |
+| macOS Apple Silicon | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.2.0/mini-grep-0.2.0-aarch64-apple-darwin.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.2.0/mini-grep-0.2.0-aarch64-apple-darwin.tar.gz.sha256) |
 
 1. Download the archive for your platform and its matching checksum file into the same directory.
 2. Verify the archive's SHA-256 hash against that file before extraction.
@@ -267,19 +263,19 @@ Generated notices are not a complete legal audit of operating-system runtime com
 
 ### Verify a downloaded archive
 
-Download the platform archive and its matching `.sha256` file from the [release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0).
+Download the platform archive and its matching `.sha256` file from the [release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.2.0).
 For a workflow artifact instead, extract its outer GitHub artifact ZIP first to obtain those two files.
 The following Windows example assumes both release files are directly in Downloads.
 
 Terminal command (run from repository root; PowerShell):
 ```powershell
-$grepArchive = Join-Path $env:USERPROFILE 'Downloads/mini-grep-0.1.0-x86_64-pc-windows-msvc.zip'
+$grepArchive = Join-Path $env:USERPROFILE 'Downloads/mini-grep-0.2.0-x86_64-pc-windows-msvc.zip'
 $grepExpected = ((Get-Content -LiteralPath "$grepArchive.sha256" -Raw) -split '\s+')[0]
 $grepActual = (Get-FileHash -LiteralPath $grepArchive -Algorithm SHA256).Hash
 if ($grepActual -ine $grepExpected) { throw 'Archive checksum mismatch.' }
 $grepExtract = Join-Path $env:USERPROFILE ('Downloads/mini-grep-check-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $grepArchive -DestinationPath $grepExtract
-$grepBinary = Join-Path $grepExtract 'mini-grep-0.1.0-x86_64-pc-windows-msvc/mini-grep.exe'
+$grepBinary = Join-Path $grepExtract 'mini-grep-0.2.0-x86_64-pc-windows-msvc/mini-grep.exe'
 & $grepBinary --version
 & $grepBinary --no-config --color=never -F -n -h Rust tests/fixtures/text/demo.txt
 ```

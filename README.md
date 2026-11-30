@@ -7,7 +7,7 @@ The project teaches Rust through modular design, correctness tests, and measured
 
 ## Status and supported platforms
 
-**[mini-grep v0.1.0](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0)** was released on 2026-11-30.
+**[mini-grep v0.2.0](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.2.0)** was released on 2026-11-30.
 See the [changelog](CHANGELOG.md) for release notes.
 The CLI includes JSON Lines output, statistics, local configuration, and shell completion generation.
 CI checks Windows, Linux, and macOS with stable Rust and Rust 1.88.0.
@@ -18,9 +18,8 @@ Release assets remain available independently of the workflow artifacts' 14-day 
 Package-manager distribution is not configured.
 See [release and distribution](docs/development.md#release-and-distribution).
 
-The current source is **0.2.0**, in release preparation. It includes automatic terminal headings and line numbers,
+Version **0.2.0** includes automatic terminal headings and line numbers,
 cyan headings, green line numbers, cleaner displayed paths, and shorter help.
-Version 0.2.0 is not yet published. These changes are not included in the v0.1.0 downloads linked below.
 See the [current CLI guide](docs/cli-contract.md#cli-reference) for details.
 
 ## Features
@@ -43,7 +42,7 @@ See the [CLI guide](docs/cli-contract.md#cli-reference) for options, conflicts, 
 
 ### Download a binary
 
-Open the **[v0.1.0 release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0)**.
+Open the **[v0.2.0 release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.2.0)**.
 Download the archive for your platform and its matching `.sha256` file.
 Verify the checksum, extract the archive, and add the executable's directory to `PATH`.
 Prebuilt binaries do not require Rust or Cargo.
@@ -125,13 +124,13 @@ mini-grep --no-config --files --type rust src
 | `mini-grep config path` | Print the local configuration path as encoded JSON. |
 | `mini-grep completions <SHELL>` | Generate a shell completion script. |
 | `mini-grep --help` | Display common options and examples. |
-| `mini-grep --help-all` | Display every option, grouped by purpose; available in the current source. |
+| `mini-grep --help-all` | Display every option, grouped by purpose. |
 
 Search accepts at most one positional target. Use `--files-from` for multiple roots.
 With no target, search uses piped stdin or the current directory when stdin is a terminal.
 Stdin reserved for patterns cannot also supply search content.
 `-h` hides filenames; `--help` displays common help.
-In the current source, file-search results shown in a terminal use filename headings and line numbers automatically.
+File-search results shown in a terminal use filename headings and line numbers automatically.
 Redirected results retain line-based formatting. JSON, count, and file-list modes keep their existing formats.
 
 An optional `.mini-grep.json` in the working directory supplies `threads`, `color`, and `sort` defaults.

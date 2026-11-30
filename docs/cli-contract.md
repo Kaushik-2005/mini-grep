@@ -1,6 +1,6 @@
 # CLI and compatibility contract
 
-This guide describes the current 0.2.0 source checkout, which is in release preparation.
+This guide describes mini-grep 0.2.0.
 Automatic terminal formatting, expanded color styling, display-path cleanup, and `--help-all` are changes for 0.2.0.
 The published v0.1.0 archives retain their original formatting and help behavior.
 
@@ -628,7 +628,7 @@ Configuration supports only local `threads`, `color`, and `sort` defaults.
 There is no configuration inheritance, environment override layer, or custom config-path option.
 See [configuration](cli-contract.md#configuration).
 
-[v0.1.0 release assets](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) provide platform archives and checksums.
+[v0.2.0 release assets](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.2.0) provide platform archives and checksums.
 Temporary workflow artifacts expire after 14 days; published release assets do not use that retention period.
 Automatic GitHub Release publication, crates.io publication, WinGet distribution, and archive signatures are not configured.
 Source packages and binary archives include all six documentation files under `docs/`.
