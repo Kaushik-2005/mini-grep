@@ -608,7 +608,8 @@ Configuration supports only local `threads`, `color`, and `sort` defaults.
 There is no configuration inheritance, environment override layer, or custom config-path option.
 See [configuration](cli-contract.md#configuration).
 
-Binary artifacts currently come from a manual workflow and expire after 14 days.
+[v0.1.0 release assets](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) provide platform archives and checksums.
+Temporary workflow artifacts expire after 14 days; published release assets do not use that retention period.
 Automatic GitHub Release publication, crates.io publication, WinGet distribution, and archive signatures are not configured.
 Source packages and binary archives include all six documentation files under `docs/`.
 See [release](development.md#release-and-distribution).

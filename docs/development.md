@@ -150,9 +150,12 @@ Use [release verification](development.md#release-and-distribution) to test pack
 
 ## Release and distribution
 
-The package version is 0.1.0. The [changelog](../CHANGELOG.md) still marks it as unreleased.
-Current automation builds downloadable workflow artifacts; it does not publish a GitHub Release or a crates.io package.
-No WinGet package or automatic installer is configured.
+[mini-grep v0.1.0](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) was published on 2026-11-30.
+It targets commit `7aa379bb7090a157885d3472378e3e3d2e6b81ba`.
+The release provides four platform archives and four matching SHA-256 checksum files.
+See the [changelog](../CHANGELOG.md) for its features and limitations.
+The workflow builds artifacts; publishing those files to GitHub Releases is a separate manual step.
+No crates.io package, WinGet package, or automatic installer is configured.
 
 ### Version and compatibility policy
 
@@ -178,6 +181,29 @@ With default Windows settings, this is `%USERPROFILE%\.cargo\bin`.
 That directory must be on `PATH` to invoke `mini-grep` from another directory.
 Custom Cargo installation settings can change the location.
 
+### Binary downloads
+
+Open the [published release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) or use a platform link below.
+Prebuilt binaries do not require Rust or Cargo.
+
+| Platform | Archive | Checksum |
+|---|---|---|
+| Windows x64 | [ZIP](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-pc-windows-msvc.zip) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-pc-windows-msvc.zip.sha256) |
+| Linux x64 | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-unknown-linux-gnu.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-unknown-linux-gnu.tar.gz.sha256) |
+| macOS Intel | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-apple-darwin.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-x86_64-apple-darwin.tar.gz.sha256) |
+| macOS Apple Silicon | [tar.gz](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-aarch64-apple-darwin.tar.gz) | [SHA-256](https://github.com/Kaushik-2005/mini-grep/releases/download/v0.1.0/mini-grep-0.1.0-aarch64-apple-darwin.tar.gz.sha256) |
+
+1. Download the archive for your platform and its matching checksum file into the same directory.
+2. Verify the archive's SHA-256 hash against that file before extraction.
+3. Extract the ZIP on Windows or the tar.gz archive on Linux and macOS.
+4. Retain the bundled documentation, licenses, notices, and build information.
+5. Add the extracted directory containing `mini-grep.exe` or `mini-grep` to your user's `PATH`.
+6. Open a new terminal and run `mini-grep --version`.
+
+Release downloads contain the platform archive directly. They do not have the outer ZIP used by workflow artifact downloads.
+GitHub's automatically generated source archives are source code, not prebuilt executables.
+See [archive verification](#verify-a-downloaded-archive) for checksum and Windows extraction commands.
+
 ### CI and artifact targets
 
 [Regular CI](../.github/workflows/ci.yml) checks stable and Rust 1.88.0 across Windows, Linux, and macOS.
@@ -194,7 +220,8 @@ It builds and tests each binary on its native runner:
 | `aarch64-apple-darwin` | `macos-15` | tar.gz |
 
 These are tested build targets, not a guarantee for every operating-system version or Linux runtime.
-Artifacts are retained for 14 days. They are not permanent release assets.
+Workflow artifacts are retained for 14 days.
+Files uploaded separately to the published release are not subject to that workflow retention period.
 The developer reported all four artifact jobs passing and manually checked the downloaded Windows binary.
 
 ### Package contents and checks
@@ -235,18 +262,19 @@ Generated notices are not a complete legal audit of operating-system runtime com
 
 ### Verify a downloaded archive
 
-Download the matching workflow artifact. Extract its outer GitHub artifact ZIP first.
-Find the inner mini-grep archive and its adjacent `.sha256` file.
-The following example assumes both files are already in `target/download-check`.
+Download the platform archive and its matching `.sha256` file from the [release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0).
+For a workflow artifact instead, extract its outer GitHub artifact ZIP first to obtain those two files.
+The following Windows example assumes both release files are directly in Downloads.
 
 Terminal command (run from repository root; PowerShell):
 ```powershell
-$grepArchive = 'target/download-check/mini-grep-0.1.0-x86_64-pc-windows-msvc.zip'
+$grepArchive = Join-Path $env:USERPROFILE 'Downloads/mini-grep-0.1.0-x86_64-pc-windows-msvc.zip'
 $grepExpected = ((Get-Content -LiteralPath "$grepArchive.sha256" -Raw) -split '\s+')[0]
 $grepActual = (Get-FileHash -LiteralPath $grepArchive -Algorithm SHA256).Hash
 if ($grepActual -ine $grepExpected) { throw 'Archive checksum mismatch.' }
-Expand-Archive -LiteralPath $grepArchive -DestinationPath target/download-check/verified
-$grepBinary = 'target/download-check/verified/mini-grep-0.1.0-x86_64-pc-windows-msvc/mini-grep.exe'
+$grepExtract = Join-Path $env:USERPROFILE ('Downloads/mini-grep-check-' + [guid]::NewGuid().ToString('N'))
+Expand-Archive -LiteralPath $grepArchive -DestinationPath $grepExtract
+$grepBinary = Join-Path $grepExtract 'mini-grep-0.1.0-x86_64-pc-windows-msvc/mini-grep.exe'
 & $grepBinary --version
 & $grepBinary --no-config --color=never -F -n -h Rust tests/fixtures/text/demo.txt
 ```

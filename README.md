@@ -7,12 +7,15 @@ The project teaches Rust through modular design, correctness tests, and measured
 
 ## Status and supported platforms
 
-The current package version is **0.1.0**, marked unreleased in the [changelog](CHANGELOG.md).
+**[mini-grep v0.1.0](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0)** was released on 2026-11-30.
+See the [changelog](CHANGELOG.md) for release notes.
 The CLI includes JSON Lines output, statistics, local configuration, and shell completion generation.
 CI checks Windows, Linux, and macOS with stable Rust and Rust 1.88.0.
 
 A manual workflow builds binary archives for Windows x64, Linux x64, macOS Intel, and macOS Apple Silicon.
-These workflow artifacts expire after 14 days. Automatic release publication and package-manager distribution are not configured.
+The published release contains all four archives and their SHA-256 checksum files.
+Release assets remain available independently of the workflow artifacts' 14-day retention period.
+Package-manager distribution is not configured.
 See [release and distribution](docs/development.md#release-and-distribution).
 
 ## Features
@@ -32,6 +35,17 @@ See [release and distribution](docs/development.md#release-and-distribution).
 See the [CLI guide](docs/cli-contract.md#cli-reference) for options, conflicts, and exact behavior.
 
 ## Installation
+
+### Download a binary
+
+Open the **[v0.1.0 release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0)**.
+Download the archive for your platform and its matching `.sha256` file.
+Verify the checksum, extract the archive, and add the executable's directory to `PATH`.
+Prebuilt binaries do not require Rust or Cargo.
+
+See [binary downloads and verification](docs/development.md#binary-downloads) for platform links and instructions.
+
+### Build from source
 
 Source builds require **Rust 1.88 or newer** with Cargo. Stable Rust is recommended.
 The package uses Rust edition 2024.
