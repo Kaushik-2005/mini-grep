@@ -1,7 +1,7 @@
 # CLI and compatibility contract
 
-This guide describes the current source checkout.
-Automatic terminal formatting, expanded color styling, display-path cleanup, and `--help-all` are unreleased changes after v0.1.0.
+This guide describes the current 0.2.0 source checkout, which is in release preparation.
+Automatic terminal formatting, expanded color styling, display-path cleanup, and `--help-all` are changes for 0.2.0.
 The published v0.1.0 archives retain their original formatting and help behavior.
 
 ## Search invocation

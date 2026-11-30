@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.0 — Unreleased
+
+### Added
+
+- `--help-all` displays every option, grouped by purpose.
+
+### Changed
+
+- File searches shown in a terminal automatically use filename headings
+  and line numbers for line and match-only output.
+- Filename headings are cyan. Line numbers, including context-line numbers,
+  are green. Match highlighting remains bold red.
+- `--help` shows common options and practical examples. Advanced options
+  remain supported and appear in `--help-all`.
+- Readable filenames omit a leading `./` or `.\` component in headings,
+  line prefixes, counts, and file lists.
+
+### Compatibility
+
+- Redirected output remains line-based. Stdin, JSON, count, and file-list
+  modes do not receive automatic headings or line numbers.
+- `-h` suppresses automatic headings. `-0` disables automatic headings
+  and line numbers; explicit `-n` remains supported.
+- Filesystem paths, diagnostics, JSON path values, and NUL-delimited
+  filenames retain their original paths.
+- Source builds still require Rust 1.88 or newer.
+
 ## 0.1.0 — 2026-11-30
 
 ### Added

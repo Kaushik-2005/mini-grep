@@ -150,6 +150,11 @@ Use [release verification](development.md#release-and-distribution) to test pack
 
 ## Release and distribution
 
+The current source version is 0.2.0, in release preparation. It has not yet been published.
+Its [changelog entry](../CHANGELOG.md) lists the terminal display and help changes.
+Build 0.2.0 workflow artifacts from the final release commit and verify them before publishing its tag.
+Keep the published download links below on v0.1.0 until v0.2.0 is available.
+
 [mini-grep v0.1.0](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) was published on 2026-11-30.
 It targets commit `7aa379bb7090a157885d3472378e3e3d2e6b81ba`.
 The release provides four platform archives and four matching SHA-256 checksum files.

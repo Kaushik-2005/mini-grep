@@ -18,9 +18,9 @@ Release assets remain available independently of the workflow artifacts' 14-day 
 Package-manager distribution is not configured.
 See [release and distribution](docs/development.md#release-and-distribution).
 
-The current source includes unreleased CLI improvements: automatic terminal headings and line numbers,
+The current source is **0.2.0**, in release preparation. It includes automatic terminal headings and line numbers,
 cyan headings, green line numbers, cleaner displayed paths, and shorter help.
-These changes are not included in the published v0.1.0 downloads.
+Version 0.2.0 is not yet published. These changes are not included in the v0.1.0 downloads linked below.
 See the [current CLI guide](docs/cli-contract.md#cli-reference) for details.
 
 ## Features
