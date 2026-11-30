@@ -146,7 +146,7 @@ pub(crate) struct Args {
     )]
     pub(crate) count: bool,
 
-    /// Print the number of match spans in each files
+    /// Print the number of match spans in each file
     #[arg(
         long,
         conflicts_with_all = [
@@ -157,7 +157,7 @@ pub(crate) struct Args {
     )]
     pub(crate) count_matches: bool,
 
-    /// Print each nonempty matched span instead of the full time
+    /// Print each nonempty matched span instead of the full line
     #[arg(
         short = 'o',
         long,
@@ -249,20 +249,120 @@ pub(crate) struct Args {
     #[arg(long, conflicts_with = "files")]
     pub(crate) text: bool,
 
-    /// Print help
-    #[arg(long, action = ArgAction::Help)]
+    /// Print common options and examples
+    #[arg(long, action = ArgAction::HelpShort)]
     pub(crate) help: Option<bool>,
+
+    /// Print all options
+    #[arg(long, action = ArgAction::HelpLong)]
+    pub(crate) help_all: Option<bool>,
+}
+
+pub(crate) fn command() -> clap::Command {
+    <Args as clap::CommandFactory>::command()
+        .after_help(
+            "Examples:\n  mini-grep Rust\n  mini-grep -F -i ownership src\n  mini-grep -C 2 --type rust 'Result<' src\n  mini-grep --files --type rust src\n\nUse --help-all for all options. Use -h to hide filenames.",
+        )
+        .mut_args(|arg| {
+            let id = arg.get_id().as_str();
+
+            if id == "inputs" {
+                return arg;
+            }
+
+            let heading = match id {
+                "ignore_case" | "fixed_strings" | "invert_match" | "smart_case"
+                | "word_regexp" | "line_regexp" | "patterns" | "pattern_files" => "Search",
+                "hidden" | "no_ignore" | "no_ignore_vcs" | "max_depth" | "max_filesize"
+                | "globs" | "file_types" | "excluded_types" | "follow" | "files"
+                | "files_from" | "text" => "Files",
+                "after_context" | "before_context" | "context" | "max_count" | "max_results" => {
+                    "Context and limits"
+                }
+                "line_numbers" | "quiet" | "files_with_matches" | "files_without_match"
+                | "count" | "count_matches" | "only_matching" | "with_filename" | "no_filename"
+                | "heading" | "column" | "json" | "null" | "color" => "Output",
+                "threads" | "sort" | "stats" => "Execution",
+                _ => "Other",
+            };
+
+            let common = matches!(
+                id,
+                "ignore_case"
+                    | "fixed_strings"
+                    | "line_numbers"
+                    | "invert_match"
+                    | "word_regexp"
+                    | "patterns"
+                    | "hidden"
+                    | "globs"
+                    | "file_types"
+                    | "files"
+                    | "context"
+                    | "quiet"
+                    | "files_with_matches"
+                    | "count"
+                    | "only_matching"
+                    | "help"
+                    | "help_all"
+                    | "version"
+            );
+
+            arg.help_heading(heading).hide_short_help(!common)
+        })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::CommandFactory;
     use clap::error::ErrorKind;
 
     #[test]
     fn parser_definition_is_valid() {
-        Args::command().debug_assert();
+        command().debug_assert();
+    }
+
+    #[test]
+    fn common_help_is_shorter_and_full_help_keeps_advanced_options() {
+        let short = command().render_help().to_string();
+        let full = command().render_long_help().to_string();
+
+        for option in [
+            "--ignore-case",
+            "--fixed-strings",
+            "--type",
+            "--context",
+            "--help-all",
+        ] {
+            assert!(short.contains(option), "common help omitted {option}");
+            assert!(full.contains(option), "full help omitted {option}");
+        }
+
+        for option in [
+            "--threads",
+            "--sort",
+            "--max-filesize",
+            "--json",
+            "--files-from",
+        ] {
+            assert!(!short.contains(option), "common help included {option}");
+            assert!(full.contains(option), "full help omitted {option}");
+        }
+
+        assert!(short.contains("Examples:"));
+        assert!(full.contains("Execution:"));
+        assert!(short.len() < full.len());
+    }
+
+    #[test]
+    fn full_help_does_not_require_search_arguments() {
+        let error = command()
+            .try_get_matches_from(["mini-grep", "--help-all"])
+            .expect_err("full help is returned as a display request");
+
+        assert_eq!(error.kind(), ErrorKind::DisplayHelp);
+        assert_eq!(error.exit_code(), 0);
+        assert!(!error.use_stderr());
     }
 
     #[test]

@@ -4,8 +4,8 @@ mod config;
 pub(crate) mod commands;
 pub(crate) mod completions;
 
+use clap::FromArgMatches;
 use clap::parser::ValueSource;
-use clap::{CommandFactory, FromArgMatches};
 
 use crate::AppError;
 use crate::config::file::{self as config_file, ColorSetting, FileConfig, SortSetting};
@@ -33,7 +33,7 @@ pub(crate) fn parse() -> Result<Invocation, AppError> {
             .map_err(|error| AppError::Cli(Box::new(error)));
     }
 
-    let matches = args::Args::command()
+    let matches = args::command()
         .try_get_matches_from(arguments)
         .map_err(|error| AppError::Cli(Box::new(error)))?;
 
@@ -50,7 +50,7 @@ pub(crate) fn parse() -> Result<Invocation, AppError> {
         .map(|config| Invocation::Search(Box::new(config)))
         .map_err(|error| match error {
             AppError::Usage(message) => AppError::Cli(Box::new(
-                args::Args::command().error(clap::error::ErrorKind::ValueValidation, message),
+                args::command().error(clap::error::ErrorKind::ValueValidation, message),
             )),
             other => other,
         })
@@ -92,7 +92,7 @@ mod tests {
     use clap::FromArgMatches;
 
     fn resolve(arguments: &[&str], config: &FileConfig) -> args::Args {
-        let matches = args::Args::command()
+        let matches = args::command()
             .try_get_matches_from(arguments)
             .expect("valid arguments must parse");
 
@@ -166,7 +166,7 @@ mod tests {
             vec!["mini-grep", "--no-config", "Rust", "sample.txt"],
             vec!["mini-grep", "--no-config", "--files", "."],
         ] {
-            let matches = args::Args::command()
+            let matches = args::command()
                 .try_get_matches_from(arguments)
                 .expect("--no-config arguments must parse");
 

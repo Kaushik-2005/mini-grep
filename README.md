@@ -18,6 +18,11 @@ Release assets remain available independently of the workflow artifacts' 14-day 
 Package-manager distribution is not configured.
 See [release and distribution](docs/development.md#release-and-distribution).
 
+The current source includes unreleased CLI improvements: automatic terminal headings and line numbers,
+cyan headings, green line numbers, cleaner displayed paths, and shorter help.
+These changes are not included in the published v0.1.0 downloads.
+See the [current CLI guide](docs/cli-contract.md#cli-reference) for details.
+
 ## Features
 
 - Regex and literal matching with Unicode-aware case options, word matching, whole-line matching, and inversion.
@@ -119,12 +124,15 @@ mini-grep --no-config --files --type rust src
 | `mini-grep config show [--no-config]` | Print resolved configuration defaults. |
 | `mini-grep config path` | Print the local configuration path as encoded JSON. |
 | `mini-grep completions <SHELL>` | Generate a shell completion script. |
-| `mini-grep --help` | Display generated help. |
+| `mini-grep --help` | Display common options and examples. |
+| `mini-grep --help-all` | Display every option, grouped by purpose; available in the current source. |
 
 Search accepts at most one positional target. Use `--files-from` for multiple roots.
 With no target, search uses piped stdin or the current directory when stdin is a terminal.
 Stdin reserved for patterns cannot also supply search content.
-`-h` hides filenames; `--help` displays help.
+`-h` hides filenames; `--help` displays common help.
+In the current source, file-search results shown in a terminal use filename headings and line numbers automatically.
+Redirected results retain line-based formatting. JSON, count, and file-list modes keep their existing formats.
 
 An optional `.mini-grep.json` in the working directory supplies `threads`, `color`, and `sort` defaults.
 Explicit CLI values override the file. `--no-config` bypasses it.

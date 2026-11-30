@@ -1,5 +1,9 @@
 # CLI and compatibility contract
 
+This guide describes the current source checkout.
+Automatic terminal formatting, expanded color styling, display-path cleanup, and `--help-all` are unreleased changes after v0.1.0.
+The published v0.1.0 archives retain their original formatting and help behavior.
+
 ## Search invocation
 
 Search accepts:
@@ -19,7 +23,8 @@ Supported completion shells are bash, zsh, fish, and powershell.
 Use a leading separator to search for a utility name:
 mini-grep -- config show searches for config in the file show.
 
--h hides filenames. --help displays help.
+-h hides filenames. --help displays common options and examples.
+--help-all displays all options, grouped by purpose. Both help forms exit successfully without searching.
 
 ## Exit status
 
@@ -213,7 +218,11 @@ Interactive behavior in each target shell requires separate validation.
 
 ## CLI reference
 
-Use `mini-grep --help` for generated help. Use `--version` or `-V` for the package version.
+Use `mini-grep --help` for common options and examples.
+Use `mini-grep --help-all` for the full grouped reference, including advanced options.
+Options omitted from common help remain supported and available in shell completions.
+Both help forms bypass local configuration loading.
+Use `--version` or `-V` for the package version.
 `-h` hides filenames; it does not display help.
 
 ### Commands and arguments
@@ -428,7 +437,12 @@ Source: [terminal.rs](../src/output/terminal.rs), [json.rs](../src/output/json.r
 
 ### Terminal records
 
-Filenames are included by default. Line numbers are optional.
+Filenames are included by default.
+For ordinary line and match-only file searches, terminal stdout automatically enables headings and line numbers.
+`-h` suppresses filename headings while retaining automatic line numbers.
+`-0` disables these automatic defaults; explicit `-n` still enables line numbers.
+Stdin, redirected output, JSON, counts, file lists, and enumeration do not receive automatic headings or line numbers.
+Explicit `--heading` and `-n` retain their existing behavior where applicable.
 `--column` adds line numbers and one-based byte columns.
 Selected-line fields use `:`. Context-line fields use `-`.
 Separated context groups use a `--` record.
@@ -452,6 +466,10 @@ Heading formatting does not replace count or path records.
 ### Filenames
 
 Ordinary terminal output uses path display formatting, which can replace non-UTF-8 bytes.
+Readable filenames and headings omit a leading current-directory component, such as `./` or `.\`.
+This applies to line prefixes, counts, and path lists as well as headings.
+Filesystem access, diagnostics, JSON path values, and NUL-delimited filenames retain their original paths.
+Absolute paths, parent-directory components, dot-prefixed names, and a standalone `.` remain intact.
 `-h` omits filenames from line and count records. `-H` explicitly includes them.
 These flags do not turn path-listing records into content records.
 
@@ -468,6 +486,8 @@ See [input processing](search-engine.md#input-processing) for that limitation.
 
 `--color auto` enables highlighting for a suitable terminal stream.
 `always` forces it. `never` disables it.
+Filename headings use cyan ANSI sequences. Line numbers, including context-line numbers, use green.
+Columns, separators, count values, and ordinary filename prefixes remain plain.
 Matching nonempty spans use bold red ANSI sequences.
 Context text and empty spans have no match highlight.
 The color writer validates byte spans before slicing UTF-8 text.

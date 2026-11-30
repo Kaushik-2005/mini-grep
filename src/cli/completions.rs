@@ -1,14 +1,13 @@
-use clap::{Command, CommandFactory};
+use clap::Command;
 use clap_complete::aot::{Shell, generate as generate_completion};
 
-use super::args::Args;
 use super::commands::{self, CompletionShell};
 
 /// Builds metadata for search arguments and utility commands.
 ///
 /// Actual invocation routing remains in the CLI parser.
 fn command() -> Command {
-    Args::command()
+    super::args::command()
         .subcommand(commands::config_command())
         .subcommand(commands::completion_command())
 }

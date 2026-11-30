@@ -39,6 +39,24 @@ struct SearchOutput<'a, W: Write> {
 }
 
 impl FileSearchOptions<'_> {
+    fn with_terminal_defaults(mut self, stdout_is_terminal: bool, use_stdin: bool) -> Self {
+        if stdout_is_terminal
+            && !use_stdin
+            && self.format == OutputFormat::Terminal
+            && matches!(
+                self.search.output_mode,
+                OutputMode::Lines | OutputMode::OnlyMatching
+            )
+            && !self.search.quiet
+            && !self.terminal.null
+        {
+            self.terminal.line_numbers = true;
+            self.heading |= self.terminal.show_filename;
+        }
+
+        self
+    }
+
     fn write_event(
         self,
         writer: &mut impl Write,
@@ -164,6 +182,7 @@ pub fn run() -> Result<SearchOutcome, AppError> {
         }
     };
 
+    let options = options.with_terminal_defaults(io::stdout().is_terminal(), use_stdin);
     let stdout_color = match config.output_format {
         OutputFormat::Terminal => config.color,
         OutputFormat::Json => color::ColorPolicy::Never,
@@ -988,6 +1007,100 @@ mod tests {
                 "mode: {output_mode:?}; result: {result:?}",
             );
             assert_eq!(output, expected_output, "mode: {output_mode:?}");
+        }
+    }
+
+    #[test]
+    fn terminal_defaults_preserve_other_output_formats() {
+        let cancellation = CancellationToken::default();
+        let matcher = PatternMatcher::new(&[String::from("Rust")], Default::default())
+            .expect("valid pattern must compile");
+
+        let cases = [
+            (
+                true,
+                false,
+                OutputMode::Lines,
+                true,
+                false,
+                "sample.txt\n1:Rust\n",
+            ),
+            (
+                false,
+                false,
+                OutputMode::Lines,
+                true,
+                false,
+                "sample.txt:Rust\n",
+            ),
+            (
+                true,
+                true,
+                OutputMode::Lines,
+                true,
+                false,
+                "sample.txt:Rust\n",
+            ),
+            (true, false, OutputMode::Lines, false, false, "1:Rust\n"),
+            (
+                true,
+                false,
+                OutputMode::Lines,
+                true,
+                true,
+                "sample.txt\0Rust\n",
+            ),
+            (
+                true,
+                false,
+                OutputMode::CountLines,
+                true,
+                false,
+                "sample.txt:1\n",
+            ),
+        ];
+
+        for (terminal, stdin, mode, show_filename, null, expected) in cases {
+            let options = FileSearchOptions {
+                search: SearchOptions {
+                    before_context: 0,
+                    after_context: 0,
+                    max_count: None,
+                    quiet: false,
+                    output_mode: mode,
+                    cancellation: &cancellation,
+                    binary_policy: BinaryPolicy::Skip,
+                },
+                terminal: TerminalOptions {
+                    show_filename,
+                    null,
+                    ..TerminalOptions::default()
+                },
+                heading: false,
+                format: OutputFormat::Terminal,
+            }
+            .with_terminal_defaults(terminal, stdin);
+
+            let mut bytes = Vec::new();
+            let mut headings = terminal::HeadingState::default();
+            let mut remaining_results = None;
+
+            let selected = search_reader(
+                io::Cursor::new(b"Rust\n"),
+                Path::new("sample.txt"),
+                &matcher,
+                options,
+                &mut remaining_results,
+                SearchOutput {
+                    writer: &mut bytes,
+                    headings: &mut headings,
+                    stats: None,
+                },
+            )
+            .expect("in-memory search must succeed");
+
+            assert!(selected);
+            assert_eq!(bytes, expected.as_bytes());
         }
     }
 }

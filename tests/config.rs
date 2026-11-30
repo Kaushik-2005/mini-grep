@@ -118,7 +118,7 @@ fn help_and_version_do_not_load_invalid_configuration() {
     let fixture = Fixture::new();
     fixture.write_config(b"{");
 
-    for option in ["--help", "--version"] {
+    for option in ["--help", "--help-all", "--version"] {
         let output = fixture.run(&[option]);
 
         assert_eq!(output.status.code(), Some(0), "option: {option}");

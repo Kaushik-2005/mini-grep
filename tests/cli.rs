@@ -120,6 +120,23 @@ fn assert_selected_lines(output: Output, path: &Path, lines: &[(usize, &str)]) {
     assert_eq!(output.stdout, expected.as_bytes());
 }
 
+fn assert_colored_selected_lines(output: Output, path: &Path, lines: &[(usize, &str)]) {
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert!(output.stderr.is_empty());
+
+    let expected: String = lines
+        .iter()
+        .map(|(number, text)| format!("{}:\x1b[32m{number}\x1b[0m:{text}\n", path.display()))
+        .collect();
+
+    assert_eq!(output.stdout, expected.as_bytes());
+}
+
 #[test]
 fn searches_unicode_crlf_content_in_a_path_with_spaces() {
     let fixture = Fixture::new("first\r\nनमस्ते Rust Rust\r\nlast".as_bytes());
@@ -2375,8 +2392,7 @@ fn a_relative_dash_filename_is_not_treated_as_stdin() {
     );
     assert!(output.stderr.is_empty());
 
-    let expected = format!("{}:Rust\n", target.display());
-    assert_eq!(output.stdout, expected.as_bytes());
+    assert_eq!(output.stdout, b"-:Rust\n");
 }
 
 #[test]
@@ -2562,6 +2578,81 @@ fn listed_unix_paths_preserve_non_utf8_bytes_through_null_output() {
 }
 
 #[test]
+fn full_help_lists_advanced_options_without_search_arguments() {
+    let output = command()
+        .arg("--help-all")
+        .output()
+        .expect("executable must start");
+
+    assert_eq!(output.status.code(), Some(0));
+    assert!(output.stderr.is_empty());
+
+    let help = String::from_utf8(output.stdout).expect("help must be UTF-8");
+    for expected in [
+        "--threads",
+        "--sort",
+        "--max-filesize",
+        "--files-from",
+        "--json",
+        "Search:",
+        "Files:",
+        "Output:",
+        "Context and limits:",
+        "Execution:",
+    ] {
+        assert!(help.contains(expected), "full help omitted {expected}");
+    }
+}
+
+#[test]
+fn current_directory_prefix_is_display_only_and_preserved_in_json_and_null_output() {
+    let fixture = Fixture::new(b"Rust\n");
+    let requested = Path::new(".").join("sample file.txt");
+
+    for (flags, expected) in [
+        (vec![], String::from("sample file.txt:1:Rust\n")),
+        (vec!["--heading"], String::from("sample file.txt\n1:Rust\n")),
+        (vec!["-0"], format!("{}\x001:Rust\n", requested.display())),
+    ] {
+        let output = command()
+            .current_dir(&fixture.directory)
+            .args(["--no-config", "--color=never", "-n"])
+            .args(&flags)
+            .arg("Rust")
+            .arg(&requested)
+            .output()
+            .expect("executable must start");
+
+        assert_eq!(output.status.code(), Some(0));
+        assert!(output.stderr.is_empty());
+        assert_eq!(output.stdout, expected.as_bytes(), "flags: {flags:?}");
+    }
+
+    let output = command()
+        .current_dir(&fixture.directory)
+        .args(["--no-config", "--json", "Rust"])
+        .arg(&requested)
+        .output()
+        .expect("executable must start");
+
+    assert_eq!(output.status.code(), Some(0));
+    assert!(output.stderr.is_empty());
+
+    let json = String::from_utf8(output.stdout).expect("JSON output must be UTF-8");
+    let mut records = 0;
+    for line in json.lines() {
+        let record: serde_json::Value = serde_json::from_str(line).expect("record must be JSON");
+        assert_eq!(record["source"]["path"]["encoding"], "utf8");
+        assert_eq!(
+            record["source"]["path"]["value"],
+            requested.to_str().unwrap()
+        );
+        records += 1;
+    }
+    assert!(records > 0);
+}
+
+#[test]
 fn redirected_color_defaults_to_plain_and_can_be_forced() {
     let fixture = Fixture::new("é Rust!\n".as_bytes());
 
@@ -2584,11 +2675,11 @@ fn redirected_color_defaults_to_plain_and_can_be_forced() {
         .output()
         .expect("executable must start");
 
-    assert_selected_lines(output, &fixture.path, &[(1, "é \x1b[1;31mRust\x1b[0m!")]);
+    assert_colored_selected_lines(output, &fixture.path, &[(1, "é \x1b[1;31mRust\x1b[0m!")]);
 }
 
 #[test]
-fn forced_color_keeps_context_and_numeric_prefixes_plain() {
+fn forced_color_colors_line_numbers_and_keeps_context_text_plain() {
     let fixture = Fixture::new("before\né Rust Rust\nafter\n".as_bytes());
 
     let output = command()
@@ -2606,9 +2697,9 @@ fn forced_color_keeps_context_and_numeric_prefixes_plain() {
     assert!(output.stderr.is_empty());
 
     let expected = concat!(
-        "1-1-before\n",
-        "2:4:é \x1b[1;31mRust\x1b[0m \x1b[1;31mRust\x1b[0m\n",
-        "3-1-after\n",
+        "\x1b[32m1\x1b[0m-1-before\n",
+        "\x1b[32m2\x1b[0m:4:é \x1b[1;31mRust\x1b[0m \x1b[1;31mRust\x1b[0m\n",
+        "\x1b[32m3\x1b[0m-1-after\n",
     );
 
     assert_eq!(output.stdout, expected.as_bytes());
@@ -2632,7 +2723,10 @@ fn forced_match_only_color_preserves_original_byte_columns() {
     );
     assert!(output.stderr.is_empty());
 
-    let expected = concat!("1:4:\x1b[1;31mRust\x1b[0m\n", "1:9:\x1b[1;31mRust\x1b[0m\n",);
+    let expected = concat!(
+        "\x1b[32m1\x1b[0m:4:\x1b[1;31mRust\x1b[0m\n",
+        "\x1b[32m1\x1b[0m:9:\x1b[1;31mRust\x1b[0m\n",
+    );
 
     assert_eq!(output.stdout, expected.as_bytes());
 }
@@ -2647,7 +2741,7 @@ fn forced_color_merges_full_line_overlaps_but_keeps_match_only_records() {
         .output()
         .expect("executable must start");
 
-    assert_selected_lines(output, &fixture.path, &[(1, "\x1b[1;31mabcd\x1b[0m")]);
+    assert_colored_selected_lines(output, &fixture.path, &[(1, "\x1b[1;31mabcd\x1b[0m")]);
 
     let output = command()
         .args(["--color=always", "-no", "-e", "abc", "-e", "bcd"])
@@ -2655,7 +2749,7 @@ fn forced_color_merges_full_line_overlaps_but_keeps_match_only_records() {
         .output()
         .expect("executable must start");
 
-    assert_selected_lines(
+    assert_colored_selected_lines(
         output,
         &fixture.path,
         &[(1, "\x1b[1;31mabc\x1b[0m"), (1, "\x1b[1;31mbcd\x1b[0m")],
@@ -2672,7 +2766,7 @@ fn forced_color_does_not_render_zero_width_matches() {
         .output()
         .expect("executable must start");
 
-    assert_selected_lines(output, &fixture.path, &[(1, "Rust"), (2, "Go")]);
+    assert_colored_selected_lines(output, &fixture.path, &[(1, "Rust"), (2, "Go")]);
 
     let output = command()
         .args(["--color=always", "-o", "^"])
@@ -2686,7 +2780,7 @@ fn forced_color_does_not_render_zero_width_matches() {
 }
 
 #[test]
-fn forced_color_leaves_non_match_output_plain() {
+fn forced_color_preserves_counts_and_paths_and_colors_inverted_line_numbers() {
     let fixture = Fixture::new(b"Rust Rust\nGo\n");
     let path = fixture.path.display();
 
@@ -2697,7 +2791,7 @@ fn forced_color_leaves_non_match_output_plain() {
         (vec!["--files-without-match", "absent"], format!("{path}\n")),
         (vec!["--files"], format!("{path}\n")),
         (vec!["-q", "Rust"], String::new()),
-        (vec!["-nv", "Rust"], format!("{path}:2:Go\n")),
+        (vec!["-nv", "Rust"], format!("{path}:\x1b[32m2\x1b[0m:Go\n")),
     ];
 
     for (arguments, expected) in cases {
@@ -2884,5 +2978,37 @@ fn early_exits_leave_later_binary_and_invalid_bytes_unchecked() {
             expected_output.as_bytes(),
             "arguments: {arguments:?}",
         );
+    }
+}
+
+#[test]
+fn heading_colors_follow_the_color_policy() {
+    let fixture = Fixture::new(b"Rust\n");
+
+    for (policy, colored) in [("always", true), ("never", false), ("auto", false)] {
+        let output = command()
+            .args(["--heading", "-n", "--color", policy, "Rust"])
+            .arg(&fixture.path)
+            .output()
+            .expect("executable must start");
+
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&output.stderr),
+        );
+        assert!(output.stderr.is_empty());
+
+        let expected = if colored {
+            format!(
+                "\x1b[36m{}\x1b[0m\n\x1b[32m1\x1b[0m:\x1b[1;31mRust\x1b[0m\n",
+                fixture.path.display(),
+            )
+        } else {
+            format!("{}\n1:Rust\n", fixture.path.display())
+        };
+
+        assert_eq!(output.stdout, expected.as_bytes(), "policy: {policy}");
     }
 }

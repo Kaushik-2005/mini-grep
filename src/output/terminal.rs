@@ -137,7 +137,11 @@ fn write_line(
     }
 
     if options.line_numbers || options.column {
-        write!(writer, "{line_number}{separator}")?;
+        if options.color {
+            write!(writer, "\x1b[32m{line_number}\x1b[0m{separator}")?;
+        } else {
+            write!(writer, "{line_number}{separator}")?;
+        }
     }
 
     if options.column {
@@ -164,7 +168,12 @@ impl HeadingState {
         self.current_file_started = false;
     }
 
-    pub(crate) fn before_record(&mut self, writer: &mut impl Write, path: &Path) -> io::Result<()> {
+    pub(crate) fn before_record(
+        &mut self,
+        writer: &mut impl Write,
+        path: &Path,
+        use_color: bool,
+    ) -> io::Result<()> {
         if self.current_file_started {
             return Ok(());
         }
@@ -173,13 +182,26 @@ impl HeadingState {
             writeln!(writer)?;
         }
 
-        writeln!(writer, "{}", path.display())?;
+        if use_color {
+            writeln!(writer, "\x1b[36m{}\x1b[0m", display_path(path))?;
+        } else {
+            writeln!(writer, "{}", display_path(path))?;
+        }
 
         self.current_file_started = true;
         self.any_file_started = true;
 
         Ok(())
     }
+}
+
+fn display_path(path: &Path) -> std::path::Display<'_> {
+    let displayed = match path.strip_prefix(".") {
+        Ok(relative) if !relative.as_os_str().is_empty() => relative,
+        _ => path,
+    };
+
+    displayed.display()
 }
 
 fn write_filename(
@@ -210,7 +232,7 @@ fn write_filename(
 
         writer.write_all(b"\0")
     } else {
-        write!(writer, "{}", path.display())?;
+        write!(writer, "{}", display_path(path))?;
         writer.write_all(&[delimiter])
     }
 }
@@ -230,7 +252,7 @@ pub(crate) fn write_execution_event(
     };
 
     if heading && visible_line {
-        headings.before_record(writer, path)?;
+        headings.before_record(writer, path, options.color)?;
     }
 
     let line_options = TerminalOptions {
@@ -695,14 +717,14 @@ mod tests {
         let mut output = Vec::new();
 
         state.begin_file();
-        state.before_record(&mut output, Path::new("first.txt"))?;
-        state.before_record(&mut output, Path::new("first.txt"))?;
+        state.before_record(&mut output, Path::new("first.txt"), false)?;
+        state.before_record(&mut output, Path::new("first.txt"), false)?;
 
         // This file emits no records.
         state.begin_file();
 
         state.begin_file();
-        state.before_record(&mut output, Path::new("second.txt"))?;
+        state.before_record(&mut output, Path::new("second.txt"), false)?;
 
         assert_eq!(output, b"first.txt\n\nsecond.txt\n");
 
@@ -718,7 +740,7 @@ mod tests {
                 let mut previous_output = Vec::new();
                 state.begin_file();
                 state
-                    .before_record(&mut previous_output, Path::new("previous.txt"))
+                    .before_record(&mut previous_output, Path::new("previous.txt"), false)
                     .expect("an in-memory buffer must accept the heading");
             }
 
@@ -726,7 +748,7 @@ mod tests {
             let mut output: &mut [u8] = &mut [];
 
             let error = state
-                .before_record(&mut output, Path::new("current.txt"))
+                .before_record(&mut output, Path::new("current.txt"), false)
                 .expect_err("an empty fixed-size buffer cannot accept output");
 
             assert_eq!(error.kind(), io::ErrorKind::WriteZero);
@@ -750,6 +772,60 @@ mod tests {
             write_filename(&mut output, Path::new("café file.txt"), null, delimiter)?;
 
             assert_eq!(output, expected.as_bytes());
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn readable_filenames_remove_current_directory_prefix_but_null_keeps_it() -> io::Result<()> {
+        let relative = Path::new("src").join("main.rs");
+        let path = Path::new(".").join(&relative);
+
+        for null in [false, true] {
+            let mut output = Vec::new();
+            write_filename(&mut output, &path, null, b':')?;
+
+            let expected = if null {
+                format!("{}\0", path.display())
+            } else {
+                format!("{}:", relative.display())
+            };
+            assert_eq!(output, expected.as_bytes());
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn headings_remove_current_directory_prefix_with_or_without_color() -> io::Result<()> {
+        let relative = Path::new("src").join("main.rs");
+        let path = Path::new(".").join(&relative);
+
+        for use_color in [false, true] {
+            let mut output = Vec::new();
+            HeadingState::default().before_record(&mut output, &path, use_color)?;
+
+            let expected = if use_color {
+                format!("\x1b[36m{}\x1b[0m\n", relative.display())
+            } else {
+                format!("{}\n", relative.display())
+            };
+            assert_eq!(output, expected.as_bytes());
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn display_paths_preserve_parent_absolute_and_dot_names() -> io::Result<()> {
+        for path in [
+            Path::new("..").join("main.rs"),
+            std::env::current_dir()?.join("main.rs"),
+            Path::new(".hidden.txt").to_path_buf(),
+            Path::new(".").to_path_buf(),
+        ] {
+            assert_eq!(display_path(&path).to_string(), path.display().to_string());
         }
 
         Ok(())
@@ -801,7 +877,7 @@ mod tests {
     }
 
     #[test]
-    fn highlights_match_text_without_coloring_prefixes() -> io::Result<()> {
+    fn colors_line_numbers_and_matches() -> io::Result<()> {
         let text = "é Rust!";
         let matched_line = LineMatch {
             line_number: 7,
@@ -820,7 +896,7 @@ mod tests {
 
         assert_eq!(
             output,
-            "sample.txt:7:4:é \x1b[1;31mRust\x1b[0m!\n".as_bytes(),
+            "sample.txt:\x1b[32m7\x1b[0m:4:é \x1b[1;31mRust\x1b[0m!\n".as_bytes(),
         );
         Ok(())
     }

@@ -1491,10 +1491,7 @@ fn stdin_patterns_default_to_searching_the_current_directory() {
     );
     assert!(output.stderr.is_empty());
 
-    let target = std::path::Path::new(".").join("target.txt");
-    let expected = format!("{}:1:Rust\n", target.display());
-
-    assert_eq!(output.stdout, expected.as_bytes());
+    assert_eq!(output.stdout, b"target.txt:1:Rust\n");
 }
 
 #[test]
@@ -1723,10 +1720,7 @@ fn file_enumeration_defaults_to_current_directory_despite_piped_stdin() {
     );
     assert!(output.stderr.is_empty());
 
-    let path = std::path::Path::new(".").join("target.txt");
-    let expected = format!("{}\n", path.display());
-
-    assert_eq!(output.stdout, expected.as_bytes());
+    assert_eq!(output.stdout, b"target.txt\n");
 }
 
 #[cfg(windows)]
