@@ -1,4 +1,5 @@
 use std::ffi::{OsStr, OsString};
+use std::path::PathBuf;
 
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 
@@ -76,6 +77,45 @@ pub(crate) fn config_command() -> clap::Command {
 
 pub(crate) fn completion_command() -> clap::Command {
     CompletionArgs::command().name("completions")
+}
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "mini-grep interactive",
+    about = "Open the interactive terminal (requires the tui feature)."
+)]
+pub(crate) struct InteractiveArgs {
+    /// File or directory to search
+    #[arg(value_name = "PATH", default_value = ".")]
+    pub(crate) path: PathBuf,
+}
+
+pub(crate) fn parse_interactive(
+    arguments: &[OsString],
+) -> Option<Result<InteractiveArgs, clap::Error>> {
+    if arguments.get(1).map(OsString::as_os_str) != Some(OsStr::new("interactive")) {
+        return None;
+    }
+
+    let command_arguments = std::iter::once(OsString::from("mini-grep interactive"))
+        .chain(arguments.iter().skip(2).cloned());
+
+    Some(
+        InteractiveArgs::try_parse_from(command_arguments).and_then(|args| {
+            if args.path.as_os_str().is_empty() || args.path.as_os_str() == "-" {
+                return Err(InteractiveArgs::command().error(
+                    clap::error::ErrorKind::ValueValidation,
+                    "interactive requires a filesystem path; stdin is not supported",
+                ));
+            }
+
+            Ok(args)
+        }),
+    )
+}
+
+pub(crate) fn interactive_command() -> clap::Command {
+    InteractiveArgs::command().name("interactive")
 }
 
 #[cfg(test)]
@@ -200,6 +240,60 @@ mod tests {
                 .expect_err("invalid completion arguments must fail");
 
             assert_eq!(error.exit_code(), 2);
+        }
+    }
+
+    #[test]
+    fn interactive_parses_default_and_explicit_paths() {
+        for (values, expected) in [
+            (vec!["mini-grep", "interactive"], "."),
+            (
+                vec!["mini-grep", "interactive", "folder with spaces"],
+                "folder with spaces",
+            ),
+        ] {
+            let parsed = parse_interactive(&arguments(&values))
+                .expect("interactive must select its parser")
+                .expect("valid arguments must parse");
+
+            assert_eq!(parsed.path, PathBuf::from(expected));
+        }
+    }
+
+    #[test]
+    fn interactive_help_succeeds_without_a_path() {
+        let error = parse_interactive(&arguments(&["mini-grep", "interactive", "--help"]))
+            .expect("interactive must select its parser")
+            .expect_err("help must return a display request");
+
+        assert_eq!(error.kind(), ErrorKind::DisplayHelp);
+        assert_eq!(error.exit_code(), 0);
+    }
+
+    #[test]
+    fn interactive_rejects_invalid_arguments() {
+        for values in [
+            vec!["mini-grep", "interactive", "-"],
+            vec!["mini-grep", "interactive", ""],
+            vec!["mini-grep", "interactive", "src", "extra"],
+            vec!["mini-grep", "interactive", "--unknown"],
+        ] {
+            let error = parse_interactive(&arguments(&values))
+                .expect("interactive must select its parser")
+                .expect_err("invalid arguments must fail");
+
+            assert_eq!(error.exit_code(), 2);
+        }
+    }
+
+    #[test]
+    fn interactive_parser_preserves_search_invocations() {
+        for values in [
+            vec!["mini-grep", "--", "interactive", "sample.txt"],
+            vec!["mini-grep", "-F", "interactive", "sample.txt"],
+            vec!["mini-grep", "Rust", "src"],
+        ] {
+            assert!(parse_interactive(&arguments(&values)).is_none());
         }
     }
 

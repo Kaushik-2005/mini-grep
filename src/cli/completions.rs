@@ -10,6 +10,7 @@ fn command() -> Command {
     super::args::command()
         .subcommand(commands::config_command())
         .subcommand(commands::completion_command())
+        .subcommand(commands::interactive_command())
 }
 
 /// Generates a completion script without accessing files or stdout.

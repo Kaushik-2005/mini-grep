@@ -18,6 +18,7 @@ pub enum AppError {
     },
     Output(io::Error),
     Diagnostic(io::Error),
+    Terminal(io::Error),
     Pattern(Box<::regex::Error>),
     Cancelled,
     Signal(ctrlc::Error),
@@ -47,6 +48,9 @@ impl fmt::Display for AppError {
             }
             Self::Diagnostic(source) => {
                 write!(formatter, "cannot write diagnostic: {source}")
+            }
+            Self::Terminal(source) => {
+                write!(formatter, "cannot run terminal interface: {source}")
             }
             Self::Pattern(error) => {
                 write!(formatter, "invalid search pattern: {error}")
@@ -78,7 +82,8 @@ impl Error for AppError {
             Self::Open { source, .. }
             | Self::Read { source, .. }
             | Self::Output(source)
-            | Self::Diagnostic(source) => Some(source),
+            | Self::Diagnostic(source)
+            | Self::Terminal(source) => Some(source),
             Self::Pattern(error) => Some(error.as_ref()),
             Self::Worker(source) => Some(source),
             Self::Signal(source) => Some(source),

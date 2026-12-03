@@ -98,6 +98,21 @@ pub fn run() -> Result<SearchOutcome, AppError> {
         cli::Invocation::Search(config) => *config,
         cli::Invocation::Config(command) => return run_config(command),
         cli::Invocation::Completions(shell) => return run_completions(shell),
+        cli::Invocation::Interactive(arguments) => {
+            #[cfg(feature = "tui")]
+            {
+                crate::tui::run(&arguments.path)?;
+                return Ok(SearchOutcome::Selected);
+            }
+
+            #[cfg(not(feature = "tui"))]
+            {
+                let _ = arguments;
+                return Err(AppError::Usage(
+                    "interactive requires the tui feature; rebuild with --features tui",
+                ));
+            }
+        }
     };
     let started = config.stats.then(Instant::now);
     let mut statistics = config.stats.then(SearchStats::default);

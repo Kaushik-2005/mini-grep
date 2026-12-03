@@ -16,6 +16,7 @@ pub(crate) enum Invocation {
     Search(Box<config::Config>),
     Config(commands::ConfigCommand),
     Completions(commands::CompletionShell),
+    Interactive(commands::InteractiveArgs),
 }
 
 pub(crate) fn parse() -> Result<Invocation, AppError> {
@@ -30,6 +31,12 @@ pub(crate) fn parse() -> Result<Invocation, AppError> {
     if let Some(shell) = commands::parse_completions(&arguments) {
         return shell
             .map(Invocation::Completions)
+            .map_err(|error| AppError::Cli(Box::new(error)));
+    }
+
+    if let Some(arguments) = commands::parse_interactive(&arguments) {
+        return arguments
+            .map(Invocation::Interactive)
             .map_err(|error| AppError::Cli(Box::new(error)));
     }
 

@@ -7,6 +7,9 @@ mod execution;
 mod input;
 mod output;
 
+#[cfg(feature = "tui")]
+mod tui;
+
 pub mod search;
 
 pub use app::{SearchOutcome, run};
