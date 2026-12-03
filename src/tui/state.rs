@@ -205,6 +205,16 @@ impl AppState {
             }
         }
     }
+
+    pub(super) fn finish_search_if_current(
+        &mut self,
+        revision: u64,
+        result: Result<SearchReport, String>,
+    ) {
+        if revision == self.query_revision {
+            self.finish_search(result);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -362,5 +372,51 @@ mod tests {
 
         state.finish_preview(&old_target, Err(String::from("obsolete preview")));
         assert!(matches!(state.preview(), PreviewState::Empty));
+    }
+
+    #[test]
+    fn obsolete_search_results_and_errors_preserve_current_results() {
+        let mut state = AppState::default();
+        state.insert('R');
+        let old_revision = state.query_revision();
+
+        state.insert('u');
+        state.begin_search();
+        state.finish_search_if_current(state.query_revision(), Ok(report(1)));
+
+        let current_status = state.status().to_owned();
+        let current_preview = state.preview_target();
+
+        state.finish_search_if_current(old_revision, Ok(report(3)));
+        state.finish_search_if_current(old_revision, Err(String::from("obsolete error")));
+
+        assert_eq!(state.results().len(), 1);
+        assert_eq!(state.submitted_query(), "Ru");
+        assert_eq!(state.status(), current_status);
+        assert_eq!(state.selected_index(), Some(0));
+        assert_eq!(state.preview_target(), current_preview);
+    }
+
+    #[test]
+    fn returning_to_the_same_query_does_not_accept_an_old_search() {
+        let mut state = AppState::default();
+        state.insert('R');
+        let old_revision = state.query_revision();
+
+        state.insert('u');
+        state.backspace();
+        assert_eq!(state.query(), "R");
+        assert_ne!(state.query_revision(), old_revision);
+
+        state.begin_search();
+        state.finish_search_if_current(old_revision, Ok(report(3)));
+
+        assert!(state.results().is_empty());
+        assert_eq!(state.status(), "Searching...");
+
+        state.finish_search_if_current(state.query_revision(), Ok(report(1)));
+
+        assert_eq!(state.results().len(), 1);
+        assert_eq!(state.status(), "1 matching lines");
     }
 }

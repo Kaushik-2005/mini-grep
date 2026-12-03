@@ -64,6 +64,30 @@ pub(crate) fn run(path: &Path) -> Result<(), AppError> {
     result.and(cleanup)
 }
 
+#[derive(Default)]
+struct SearchSchedule {
+    deadline: Option<Instant>,
+}
+
+impl SearchSchedule {
+    fn schedule(&mut self, query: &str, now: Instant, delay: Duration) {
+        self.deadline = if query.is_empty() {
+            None
+        } else {
+            Some(now + delay)
+        };
+    }
+
+    fn take_due(&mut self, now: Instant, worker_busy: bool) -> bool {
+        if worker_busy || self.deadline.is_none_or(|deadline| now < deadline) {
+            return false;
+        }
+
+        self.deadline = None;
+        true
+    }
+}
+
 fn run_screen(
     terminal: &mut DefaultTerminal,
     path: &Path,
@@ -73,34 +97,28 @@ fn run_screen(
     const SEARCH_DELAY: Duration = Duration::from_millis(200);
 
     let mut state = state::AppState::default();
-    let mut search_deadline: Option<Instant> = None;
+    let mut schedule = SearchSchedule::default();
     let mut active_revision: Option<u64> = None;
 
     loop {
         if let Some(result) = search_task.as_mut().and_then(SearchTask::try_finish) {
             *search_task = None;
 
-            if active_revision.take() == Some(state.query_revision()) {
-                state.finish_search(result);
+            if let Some(revision) = active_revision.take() {
+                state.finish_search_if_current(revision, result);
             }
         }
 
-        if search_task.is_none()
-            && search_deadline.is_some_and(|deadline| Instant::now() >= deadline)
-        {
-            search_deadline = None;
+        if schedule.take_due(Instant::now(), search_task.is_some()) && !state.query().is_empty() {
+            state.begin_search();
 
-            if !state.query().is_empty() {
-                state.begin_search();
-
-                match SearchTask::start(path, state.query()) {
-                    Ok(task) => {
-                        active_revision = Some(state.query_revision());
-                        *search_task = Some(task);
-                    }
-                    Err(error) => {
-                        state.finish_search(Err(error.to_string()));
-                    }
+            match SearchTask::start(path, state.query()) {
+                Ok(task) => {
+                    active_revision = Some(state.query_revision());
+                    *search_task = Some(task);
+                }
+                Err(error) => {
+                    state.finish_search(Err(error.to_string()));
                 }
             }
         }
@@ -125,11 +143,7 @@ fn run_screen(
             }
 
             active_revision = None;
-            search_deadline = if state.query().is_empty() {
-                None
-            } else {
-                Some(Instant::now() + SEARCH_DELAY)
-            };
+            schedule.schedule(state.query(), Instant::now(), SEARCH_DELAY);
         }
 
         match action {
@@ -142,11 +156,7 @@ fn run_screen(
                 active_revision = None;
                 state.clear_results();
 
-                search_deadline = if state.query().is_empty() {
-                    None
-                } else {
-                    Some(Instant::now())
-                };
+                schedule.schedule(state.query(), Instant::now(), Duration::ZERO);
             }
             events::Action::Quit => return Ok(()),
             events::Action::Cancel => return Err(AppError::Cancelled),
@@ -183,5 +193,72 @@ fn update_preview(state: &mut state::AppState, preview_task: &mut Option<Preview
                 state.finish_preview(&target, Err(error.to_string()));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod scheduling_tests {
+    use super::*;
+
+    const DELAY: Duration = Duration::from_millis(200);
+
+    #[test]
+    fn rapid_edits_restart_the_delay() {
+        let start = Instant::now();
+        let mut schedule = SearchSchedule::default();
+
+        schedule.schedule("R", start, DELAY);
+        assert!(!schedule.take_due(start + Duration::from_millis(199), false));
+
+        schedule.schedule("Ru", start + Duration::from_millis(150), DELAY);
+
+        assert!(!schedule.take_due(start + Duration::from_millis(200), false));
+        assert!(!schedule.take_due(start + Duration::from_millis(349), false));
+        assert!(schedule.take_due(start + Duration::from_millis(350), false));
+        assert!(!schedule.take_due(start + Duration::from_millis(400), false));
+    }
+
+    #[test]
+    fn enter_bypasses_the_remaining_delay() {
+        let start = Instant::now();
+        let mut schedule = SearchSchedule::default();
+
+        schedule.schedule("Rust", start, DELAY);
+
+        let enter_time = start + Duration::from_millis(20);
+        schedule.schedule("Rust", enter_time, Duration::ZERO);
+
+        assert!(schedule.take_due(enter_time, false));
+        assert!(!schedule.take_due(enter_time, false));
+    }
+
+    #[test]
+    fn an_empty_query_clears_pending_searches() {
+        let start = Instant::now();
+        let mut schedule = SearchSchedule::default();
+
+        schedule.schedule("Rust", start, DELAY);
+        schedule.schedule("", start + Duration::from_millis(50), DELAY);
+
+        assert!(!schedule.take_due(start + Duration::from_secs(1), false));
+
+        schedule.schedule("", start, Duration::ZERO);
+        assert!(!schedule.take_due(start, false));
+    }
+
+    #[test]
+    fn a_busy_worker_preserves_only_the_latest_pending_search() {
+        let start = Instant::now();
+        let mut schedule = SearchSchedule::default();
+
+        schedule.schedule("R", start, Duration::ZERO);
+        assert!(!schedule.take_due(start, true));
+
+        schedule.schedule("Rust", start + Duration::from_millis(10), DELAY);
+
+        assert!(!schedule.take_due(start + Duration::from_millis(200), false));
+        assert!(!schedule.take_due(start + Duration::from_millis(210), true));
+        assert!(schedule.take_due(start + Duration::from_millis(211), false));
+        assert!(!schedule.take_due(start + Duration::from_millis(212), false));
     }
 }
