@@ -6,7 +6,7 @@ mod view;
 
 use std::io::{self, IsTerminal};
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use self::preview::PreviewTask;
 use self::search::SearchTask;
@@ -70,12 +70,39 @@ fn run_screen(
     search_task: &mut Option<SearchTask>,
     preview_task: &mut Option<PreviewTask>,
 ) -> Result<(), AppError> {
+    const SEARCH_DELAY: Duration = Duration::from_millis(200);
+
     let mut state = state::AppState::default();
+    let mut search_deadline: Option<Instant> = None;
+    let mut active_revision: Option<u64> = None;
 
     loop {
         if let Some(result) = search_task.as_mut().and_then(SearchTask::try_finish) {
             *search_task = None;
-            state.finish_search(result);
+
+            if active_revision.take() == Some(state.query_revision()) {
+                state.finish_search(result);
+            }
+        }
+
+        if search_task.is_none()
+            && search_deadline.is_some_and(|deadline| Instant::now() >= deadline)
+        {
+            search_deadline = None;
+
+            if !state.query().is_empty() {
+                state.begin_search();
+
+                match SearchTask::start(path, state.query()) {
+                    Ok(task) => {
+                        active_revision = Some(state.query_revision());
+                        *search_task = Some(task);
+                    }
+                    Err(error) => {
+                        state.finish_search(Err(error.to_string()));
+                    }
+                }
+            }
         }
 
         update_preview(&mut state, preview_task);
@@ -89,27 +116,37 @@ fn run_screen(
         }
 
         let event = event::read().map_err(AppError::Terminal)?;
+        let previous_revision = state.query_revision();
+        let action = events::handle(&mut state, event);
 
-        match events::handle(&mut state, event) {
+        if state.query_revision() != previous_revision {
+            if let Some(task) = search_task.as_ref() {
+                task.cancel();
+            }
+
+            active_revision = None;
+            search_deadline = if state.query().is_empty() {
+                None
+            } else {
+                Some(Instant::now() + SEARCH_DELAY)
+            };
+        }
+
+        match action {
             events::Action::Continue => {}
             events::Action::Search => {
-                if search_task.is_some() {
-                    continue;
+                if let Some(task) = search_task.as_ref() {
+                    task.cancel();
                 }
 
-                if state.query().is_empty() {
-                    state.clear_results();
-                    continue;
-                }
+                active_revision = None;
+                state.clear_results();
 
-                state.begin_search();
-
-                match SearchTask::start(path, state.query()) {
-                    Ok(task) => *search_task = Some(task),
-                    Err(error) => {
-                        state.finish_search(Err(error.to_string()));
-                    }
-                }
+                search_deadline = if state.query().is_empty() {
+                    None
+                } else {
+                    Some(Instant::now())
+                };
             }
             events::Action::Quit => return Ok(()),
             events::Action::Cancel => return Err(AppError::Cancelled),

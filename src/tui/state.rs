@@ -15,6 +15,7 @@ pub(super) enum PreviewState {
 #[derive(Debug, Default)]
 pub(super) struct AppState {
     query: String,
+    query_revision: u64,
     submitted_query: String,
     report: SearchReport,
     status: String,
@@ -26,6 +27,10 @@ pub(super) struct AppState {
 impl AppState {
     pub(super) fn query(&self) -> &str {
         &self.query
+    }
+
+    pub(super) fn query_revision(&self) -> u64 {
+        self.query_revision
     }
 
     pub(super) fn submitted_query(&self) -> &str {
@@ -135,11 +140,23 @@ impl AppState {
     pub(super) fn insert(&mut self, character: char) {
         if !character.is_control() {
             self.query.push(character);
+            self.query_edited();
         }
     }
 
     pub(super) fn backspace(&mut self) {
-        let _ = self.query.pop();
+        if self.query.pop().is_some() {
+            self.query_edited();
+        }
+    }
+
+    fn query_edited(&mut self) {
+        self.query_revision = self.query_revision.wrapping_add(1);
+        self.clear_results();
+
+        if !self.query.is_empty() {
+            self.status = String::from("Waiting to search...");
+        }
     }
 
     pub(super) fn clear_results(&mut self) {
@@ -298,6 +315,52 @@ mod tests {
         assert_ne!(old.request_id, current.request_id);
 
         state.finish_preview(&old, Err(String::from("stale error")));
+        assert!(matches!(state.preview(), PreviewState::Empty));
+    }
+
+    #[test]
+    fn only_actual_query_edits_change_the_revision() {
+        let mut state = AppState::default();
+
+        state.backspace();
+        state.insert('\n');
+        assert_eq!(state.query_revision, 0);
+
+        state.insert('é');
+        assert_eq!(state.query(), "é");
+        assert_eq!(state.query_revision, 1);
+
+        state.backspace();
+        assert_eq!(state.query(), "");
+        assert_eq!(state.query_revision, 2);
+
+        state.backspace();
+        assert_eq!(state.query_revision, 2);
+    }
+
+    #[test]
+    fn query_edits_clear_results_and_invalidate_pending_previews() {
+        let mut state = AppState::default();
+        state.insert('R');
+        state.begin_search();
+        state.finish_search(Ok(report(2)));
+        state.next_result();
+
+        let old_target = state.preview_target().expect("selected result must exist");
+        state.begin_preview();
+        let old_revision = state.query_revision;
+
+        state.insert('u');
+
+        assert_eq!(state.query(), "Ru");
+        assert_ne!(state.query_revision, old_revision);
+        assert!(state.submitted_query().is_empty());
+        assert!(state.results().is_empty());
+        assert_eq!(state.selected_index(), None);
+        assert!(state.preview_target().is_none());
+        assert!(matches!(state.preview(), PreviewState::Empty));
+
+        state.finish_preview(&old_target, Err(String::from("obsolete preview")));
         assert!(matches!(state.preview(), PreviewState::Empty));
     }
 }

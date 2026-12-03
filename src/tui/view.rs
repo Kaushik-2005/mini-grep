@@ -61,7 +61,8 @@ pub(super) fn draw(frame: &mut Frame<'_>, path: &Path, state: &mut AppState) {
     draw_preview(frame, panes[1], state);
 
     let status = Paragraph::new(state.status()).wrap(Wrap { trim: false });
-    let hints = Paragraph::new("Up/Down select | Enter search | Esc quit | Ctrl+C cancel");
+    let hints =
+        Paragraph::new("Type to search | Enter now | Up/Down select | Esc quit | Ctrl+C cancel");
 
     frame.render_widget(status, areas[3]);
     frame.render_widget(hints, areas[4]);
