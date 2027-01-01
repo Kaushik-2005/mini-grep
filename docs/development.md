@@ -18,6 +18,19 @@ The demo search selects lines 2 and 4.
 `--no-config` keeps repository examples independent of local settings.
 See [release](development.md#source-installation) for installation on `PATH`.
 
+### Optional TUI build
+
+The source checkout includes an unreleased TUI. The `tui` feature is disabled by default.
+It enables optional Ratatui and Crossterm dependencies.
+
+Terminal command (run from repository root):
+```powershell
+cargo run --locked --features tui -- interactive src
+```
+
+Use a real terminal with terminal stdin and stdout.
+See [interactive usage](cli-contract.md#interactive-search-unreleased) for query syntax, keys, limits, and exit status.
+
 ## Coding and integration rules
 
 Keep filesystem, parsing, matching, execution, and presentation responsibilities separate.
@@ -87,6 +100,7 @@ The commands below are verification instructions. They were not rerun for this d
 | Configuration integration | Local settings, precedence, utilities, and malformed files in [config.rs](../tests/config.rs). |
 | Public search API | Borrowed literal results and edge cases in [search.rs](../tests/search.rs). |
 | Property tests | Generated text and span invariants in [search_properties.rs](../tests/search_properties.rs), plus pattern and glob unit properties. |
+| Optional TUI unit tests | Query editing, scheduling, stale responses, selection, worker search, preview errors, and rendering in [tui](../src/tui/mod.rs). |
 
 Property tests use generated cases and shrinking to reduce failures.
 Search properties compare results with reference line selection and validate UTF-8 span boundaries.
@@ -99,6 +113,7 @@ Terminal command (run from repository root):
 ```powershell
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo test --locked
 cargo test --locked --all-features
 ```
 
@@ -119,7 +134,31 @@ cargo test --locked --test cli
 cargo test --locked --test discovery
 cargo test --locked --test config
 cargo test --locked --test stdin
+cargo test --locked --all-features tui::
 ```
+
+### Interactive terminal validation
+
+TUI unit tests use controlled input and Ratatui's in-memory test backend.
+Scheduling tests pass explicit timestamps instead of sleeping.
+They do not replace interactive checks on Windows, Linux, and macOS terminals.
+
+Before releasing a build with TUI support, check these behaviors in a real terminal:
+
+1. Start `interactive` with a file, directory, and omitted path.
+2. Type a query and confirm automatic search after the editing delay.
+3. Press Enter and confirm the delay is bypassed.
+4. Edit rapidly, including away from and back to the same query, and check that obsolete results do not reappear.
+5. Clear the query and confirm that results and the preview clear.
+6. Enter an invalid regex, correct it, and confirm that searching resumes.
+7. Navigate through a result list longer than the visible area and confirm that the selected result stays visible.
+8. Resize to narrow and short terminal dimensions, then restore the original dimensions.
+9. Check previews near the beginning and end of a file, and after the file is changed or removed.
+10. Check that more than 200 matches produce the result-limit notice.
+11. Exit with Esc and with Ctrl+C, including during a search, and check that terminal input and display recover.
+
+The developer reported local checks with and without the TUI feature passing, plus manual live-search and preview checks.
+That report does not establish that every manual case above passed on all supported platforms.
 
 ### Edge cases and platform checks
 
@@ -141,8 +180,9 @@ Do not weaken search assertions to conceal an unavailable fixture.
 
 [ci.yml](../.github/workflows/ci.yml) runs formatting, Clippy, and rustdoc on stable Rust.
 Its test matrix uses Windows, Linux, and macOS with stable Rust and Rust 1.88.0.
-Each matrix job checks all targets and runs tests with the lockfile.
-The developer reported these CI checks passing before this documentation task.
+Each matrix job checks all targets and runs tests with the lockfile and all features enabled.
+These commands include TUI unit tests but do not open an interactive terminal session.
+Run the default-feature test command locally as well to check the CLI-only build.
 
 Benchmark executables compile under all-target checks, but comparative timing is separate from CI correctness tests.
 Use the [benchmark smoke commands](performance.md#run-the-suite) to validate comparison-tool setup.
@@ -156,7 +196,10 @@ The release provides four platform archives and four matching SHA-256 checksum f
 See the [changelog](../CHANGELOG.md) for its features and limitations.
 The [v0.1.0 release](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.1.0) remains available for users who need the previous version.
 The workflow builds artifacts; publishing those files to GitHub Releases is a separate manual step.
-No crates.io package, WinGet package, or automatic installer is configured.
+The Windows x64 CLI is also available through WinGet as `Kaushik-2005.mini-grep`.
+Cargo installation from the v0.2.0 Git tag has been tested by the developer.
+The crates.io package named `mini-grep` is a different project; this project is not published there.
+The TUI in the current source checkout remains unreleased and is absent from the v0.2.0 distribution.
 
 ### Version and compatibility policy
 
@@ -168,7 +211,15 @@ There is no automated release cadence or tag-triggered publishing policy in the 
 
 ### Source installation
 
-Run this command from a source checkout. Rust and Cargo must be available.
+Rust, Cargo, and the platform's native build tools must be available.
+For a released source installation, use the Git tag.
+
+Terminal command (run from repository root or any directory):
+```powershell
+cargo install --git https://github.com/Kaushik-2005/mini-grep --tag v0.2.0 --locked
+```
+
+To install the current source checkout with default features:
 
 Terminal command (run from repository root):
 ```powershell
@@ -181,6 +232,30 @@ Cargo normally installs the executable into its installation root's `bin` direct
 With default Windows settings, this is `%USERPROFILE%\.cargo\bin`.
 That directory must be on `PATH` to invoke `mini-grep` from another directory.
 Custom Cargo installation settings can change the location.
+On Unix-like systems, the default location is `$HOME/.cargo/bin`.
+The source-checkout installation above excludes TUI by default. Use the [TUI build command](#optional-tui-build) to try it.
+
+### WinGet installation
+
+Install the released Windows x64 CLI without Rust or Cargo.
+
+Terminal command (run from repository root or any directory):
+```powershell
+winget install --id Kaushik-2005.mini-grep --exact --source winget
+```
+
+Open a new terminal and run `mini-grep --version`.
+If multiple installations exist, `Get-Command mini-grep -All` in PowerShell shows resolution order.
+The first executable on `PATH` is used for ordinary command invocation.
+
+Terminal command (run from repository root or any directory):
+```powershell
+winget upgrade --id Kaushik-2005.mini-grep --exact --source winget
+```
+
+Each new version needs updated WinGet manifests and a pull request to Microsoft's package repository.
+The local [v0.2.0 manifests](../packaging/winget/0.2.0/Kaushik-2005.mini-grep.yaml) identify the published archive, hash, and command alias.
+Validate the manifest directory and test installation before submitting an update.
 
 ### Binary downloads
 
@@ -211,6 +286,8 @@ See [archive verification](#verify-a-downloaded-archive) for checksum and Window
 See [testing](development.md#testing) for the matrix.
 
 [release.yml](../.github/workflows/release.yml) runs manually through `workflow_dispatch`.
+The current workflow builds with `--all-features`, which includes TUI in artifacts built from the current source.
+This does not change published v0.2.0 archives or establish a new release.
 It builds and tests each binary on its native runner:
 
 | Target | Runner | Archive |

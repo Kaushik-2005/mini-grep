@@ -1,6 +1,7 @@
 # CLI and compatibility contract
 
-This guide describes mini-grep 0.2.0.
+The released CLI contract in this guide describes mini-grep 0.2.0.
+The separately marked [interactive section](#interactive-search-unreleased) describes unreleased source-checkout behavior.
 Automatic terminal formatting, expanded color styling, display-path cleanup, and `--help-all` are changes for 0.2.0.
 The published v0.1.0 archives retain their original formatting and help behavior.
 
@@ -26,7 +27,72 @@ mini-grep -- config show searches for config in the file show.
 -h hides filenames. --help displays common options and examples.
 --help-all displays all options, grouped by purpose. Both help forms exit successfully without searching.
 
+## Interactive search (unreleased)
+
+The current source checkout provides `mini-grep interactive [PATH]` when built with `--features tui`.
+This command is absent from published v0.2.0 archives, the WinGet package, and the v0.2.0 Git tag.
+
+Terminal command (run from repository root):
+```powershell
+cargo run --locked --features tui -- interactive src
+```
+
+`interactive` must be the first argument after the executable.
+`PATH` is one file or directory and defaults to the current directory.
+An empty path, `-`, additional paths, and search flags are rejected.
+The session requires terminal stdin and stdout. It does not accept piped search content.
+The parser provides `interactive --help` even when the `tui` feature is disabled.
+Starting the session without that feature returns status 2 with a rebuild instruction.
+
+### Query, results, and preview
+
+The query is a case-sensitive regular expression with the shared matcher's default options.
+Word and whole-line matching are not enabled. An empty query clears results instead of matching every line.
+Discovery uses the default ignore, hidden-file, and symbolic-link policies.
+The session does not load `.mini-grep.json` or accept ordinary CLI search and formatting flags.
+See [matching](search-engine.md#search-engine) and [discovery](search-engine.md#filesystem-discovery) for shared rules.
+
+Typing or deleting a character clears the previous report and schedules a search after approximately 200 ms without another edit.
+Enter requests a search without that delay. A previous worker must finish cancellation before a new worker starts.
+Old search and preview responses do not replace the current query or selection.
+Search results arrive as a completed report, with up to 200 matching lines in discovery order.
+The status indicates when additional matches exist. This limit is not a configurable CLI option.
+
+The first result is selected automatically. Up and Down stop at the result boundaries.
+Selection loads a preview with up to three lines before and after the selected line.
+Preview reads the current file; it is not a snapshot of content at search time.
+A read failure or a selected line that no longer exists produces a preview error.
+Result selection and the preview's selected line have visual emphasis; individual regex matches are not highlighted.
+
+| Key | Behavior |
+|---|---|
+| Character input | Append text to the query. |
+| Backspace | Remove the last Unicode scalar value, if present. |
+| Enter | Request an immediate search. |
+| Up / Down | Select the previous or next result. |
+| Esc | Exit the session with status 0. |
+| Ctrl+C | Request cancellation and exit with status 2. |
+
+The query editor does not support cursor movement or selection within the query.
+Binary detection and UTF-8 validation apply to input and previews.
+Look-around and backreferences remain unsupported.
+Full-line buffering means the result and preview line limits are not fixed memory bounds.
+
+### Interactive failures and exit status
+
+Pattern errors appear in the status area. Editing the query can start a new search after an error.
+Recoverable file errors retain successful results and report an error count plus the first diagnostic.
+These in-session failures do not close the interface or determine the eventual exit status.
+Esc returns status 0 even when the last query has no matches or reported a search error.
+Ctrl+C and fatal initialization or terminal failures return status 2.
+There is no interactive no-match exit status 1.
+Terminal cleanup is attempted before waiting for worker shutdown; blocked operating-system I/O can delay completion.
+
+See [TUI architecture](architecture.md#terminal-interface-unreleased) and [manual validation](development.md#interactive-terminal-validation).
+
 ## Exit status
+
+The following search status rules apply to the released CLI. Interactive status rules are listed above.
 
 | Status | Meaning |
 |---|---|
@@ -619,10 +685,11 @@ See [output formatting](cli-contract.md#output-formatting), [error handling](cli
 
 ### Unimplemented and experimental features
 
-No TUI, index, memory-mapped input, timeout option, input encoding option, or `--type-list` command is implemented.
+The optional TUI is implemented in the source checkout and remains unreleased.
+No index, memory-mapped input, timeout option, input encoding option, or `--type-list` command is implemented.
 Proposed names in planning material are not accepted CLI options.
 The chunked reader is a benchmark-only counting prototype, not a selectable production reader.
-See [planned TUI](architecture.md#terminal-interface-planned) and [optimization experiments](performance.md#optimization-experiments).
+See [interactive search](#interactive-search-unreleased) and [optimization experiments](performance.md#optimization-experiments).
 
 Configuration supports only local `threads`, `color`, and `sort` defaults.
 There is no configuration inheritance, environment override layer, or custom config-path option.
@@ -630,7 +697,8 @@ See [configuration](cli-contract.md#configuration).
 
 [v0.2.0 release assets](https://github.com/Kaushik-2005/mini-grep/releases/tag/v0.2.0) provide platform archives and checksums.
 Temporary workflow artifacts expire after 14 days; published release assets do not use that retention period.
-Automatic GitHub Release publication, crates.io publication, WinGet distribution, and archive signatures are not configured.
+WinGet distributes the released Windows x64 CLI. Cargo can install it from the v0.2.0 Git tag.
+Automatic GitHub Release publication, crates.io publication of this project, and archive signatures are not configured.
 Source packages and binary archives include all six documentation files under `docs/`.
 See [release](development.md#release-and-distribution).
 

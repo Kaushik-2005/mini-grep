@@ -18,6 +18,7 @@ The binary composes filesystem input, pure matching logic, execution, and output
 | Execution | Search inputs sequentially or with workers; collect optional counters. | [execution](../src/execution/mod.rs) |
 | Output | Convert structured events into terminal records or JSON Lines. | [output](../src/output/mod.rs) |
 | Errors | Preserve operation context and underlying causes. | [error.rs](../src/error.rs) |
+| Optional TUI | Coordinate live queries, result selection, previews, and terminal state. | [tui](../src/tui/mod.rs) |
 
 ## Execution flow
 
@@ -41,7 +42,8 @@ flowchart TD
     Render --> Exit[Flush and choose exit status]
 ```
 
-This diagram describes logical flow. Reading and matching repeat for each line.
+This diagram describes the released CLI's logical flow. Reading and matching repeat for each line.
+The optional source-build TUI uses a separate coordinator, described under [terminal interface](#terminal-interface-unreleased).
 Configuration and pattern failures stop setup before search output starts.
 Recoverable discovery or file errors preserve successful results from other inputs.
 
@@ -73,10 +75,12 @@ Do not interpret the logical flow as a strictly acyclic Rust import graph.
 | `anstream` | Terminal stream handling for color output. |
 | `serde`, `serde_json` | Configuration and structured output. |
 | `criterion`, `proptest` | Development-only benchmarks and property tests. |
+| `ratatui`, `crossterm` | Optional TUI rendering, terminal lifecycle, and keyboard events. |
 
 The [manifest](../Cargo.toml) defines the exact dependency requirements.
 The [design decisions](architecture.md#design-decisions) explain trade-offs.
-TUI, indexing, and memory mapping are not implemented.
+The `tui` feature enables the optional terminal interface. It is disabled by default and remains unreleased.
+Indexing and memory mapping are not implemented.
 
 ## Concurrency
 
@@ -174,54 +178,85 @@ They do not authorize changes to the CLI compatibility contract.
 
 The chunked reader remains a benchmark prototype because it lacks the general reader's contract.
 Memory mapping requires safety analysis and demonstrated benefit before implementation.
-TUI and indexing are planned, optional subsystems; neither exists in the current binary.
+Indexing remains planned. The optional TUI exists in the source checkout but is absent from published v0.2.0 binaries.
 No server or web interface is part of the product design.
 
 See [architecture](architecture.md) for component boundaries, [optimization](performance.md#optimization-experiments) for measurements,
 and [limitations](cli-contract.md#limitations) for unsupported behavior.
 For new decisions, record the problem, chosen behavior, alternatives, evidence, and compatibility effect here.
 
-## Terminal interface: planned
+## Terminal interface: unreleased
 
-The current application has no terminal user interface (TUI).
-It does not accept an `interactive` command, and it has no `src/tui` module or TUI dependency.
-The current interface is the [CLI](cli-contract.md#cli-reference).
+The current source checkout implements `mini-grep interactive [PATH]` with the optional `tui` feature.
+Published v0.2.0 binaries and installation from the v0.2.0 tag do not include it.
+The feature enables Ratatui and Crossterm. A default build excludes these optional dependencies.
+See [interactive usage](cli-contract.md#interactive-search-unreleased) for commands, keys, and limits.
 
-### Intended boundaries
+### Component boundaries
 
-The following design is a proposal, not implemented behavior.
-A future TUI should be optional and feature-gated.
-The basic CLI should build without TUI dependencies.
-
-| Proposed component | Responsibility |
+| Component | Responsibility |
 |---|---|
-| `src/tui/mod.rs` | Start the terminal session and connect the search engine. |
-| `src/tui/state.rs` | Store the query, result selection, scrolling, and status. |
-| `src/tui/events.rs` | Translate terminal input and search events into state changes. |
-| `src/tui/view.rs` | Render state without implementing matching or filesystem traversal. |
+| [mod.rs](../src/tui/mod.rs) | Validate the terminal and target, manage the session, schedule work, and restore terminal state. |
+| [state.rs](../src/tui/state.rs) | Store the query revision, submitted query, report, selection, preview identity, and status. |
+| [events.rs](../src/tui/events.rs) | Translate keyboard input into query edits, selection changes, search requests, and exit actions. |
+| [search.rs](../src/tui/search.rs) | Compile a matcher, discover files, and adapt sequential execution events into a limited search report. |
+| [preview.rs](../src/tui/preview.rs) | Read a selected file's preview window with shared buffered input and cancellation. |
+| [view.rs](../src/tui/view.rs) | Render query, results, preview, status, and key hints. |
 
-The TUI should reuse validated search options and structured events.
-It should not duplicate regex, ignore, input, or context logic.
-The current application-to-output integration would need an explicit adapter before this is possible.
-Existing event types are implementation details, not a promised stable TUI API.
+The application dispatches `interactive` before ordinary search setup and local configuration loading.
+The TUI search adapter uses `PatternMatcher`, `DiscoveryOptions::default()`, and `sequential::process_file`.
+It retains selected line events as owned `SearchHit` records with a native path, line number, and text.
+The TUI does not implement a second regex engine or traversal policy.
+These internal records and execution events are not a stable public TUI API.
 
-### Event flow and state
+### Event flow and scheduling
 
-A future session could accept keyboard events, query changes, search results, and cancellation notices.
-Query changes should cancel obsolete work and distinguish old results from current-query results.
-Result delivery should remain bounded so slow rendering cannot grow memory without limit.
+Diagram: `docs/architecture.md`
+```mermaid
+flowchart TD
+    Input[Keyboard events] --> State[Query and selection state]
+    State --> Schedule[Latest query deadline]
+    Schedule --> SearchWorker[One search worker]
+    SearchWorker --> Engine[Shared matcher, discovery, and sequential executor]
+    Engine --> Report[Report channel: capacity 1]
+    Report --> Revision[Check active query revision]
+    Revision --> State
+    State --> PreviewWorker[One preview worker]
+    PreviewWorker --> Reader[Shared buffered input]
+    Reader --> PreviewReport[Preview channel: capacity 1]
+    PreviewReport --> Identity[Check selected target and request identity]
+    Identity --> State
+    State --> View[Render terminal frame]
+```
 
-Navigation keys, preview behavior, query syntax, and result limits are undecided.
-No key bindings or terminal requirements are promised here.
-Terminal raw mode and alternate-screen state must be restored on normal exit and errors.
+Each actual edit clears old results and increments the query revision.
+The coordinator delays automatic search until 200 ms after the latest edit. Enter removes the remaining delay.
+The 50 ms input polling interval and worker shutdown can extend the observed delay.
+There is one active search worker and one latest pending deadline, rather than a queue of queries.
+Edits request cancellation of the active search. Its completion is drained before a replacement starts.
+Only a report associated with the current revision can update the displayed results.
+Editing away from a query and back to the same text still creates a different revision.
 
-### Required validation before implementation is advertised
+Search retains at most 200 selected lines. A 201st selected line marks the report as limited.
+Reports arrive after that search finishes or reaches its limit; individual hits are not streamed to the UI.
+Recoverable file failures preserve successful hits, an error count, and the first diagnostic.
+An invalid pattern appears as a search error in the status area.
 
-- A CLI-only build excludes optional TUI dependencies.
-- Query changes do not display stale results as current results.
-- Navigation and selection remain valid for empty and changing result sets.
-- Cancellation and output backpressure do not leak workers.
-- Terminal state is restored after failures and Ctrl+C.
-- Windows, Linux, and macOS terminal behavior is tested.
+Selecting a result requests a separate preview containing up to seven lines.
+Preview requests include the path, selected line number, and request identity.
+The coordinator cancels obsolete preview work and discards responses for a previous selection.
+Each worker sends one completion through a channel with capacity one.
+These bounds limit counts, not bytes: full lines and native path values remain owned allocations.
 
-See [architecture](architecture.md), [concurrency](architecture.md#concurrency), and [limitations](cli-contract.md#limitations).
+### Terminal lifecycle and validation
+
+The TUI requires terminal stdin and stdout plus a file or directory target.
+It uses raw mode and an alternate screen through Ratatui.
+Esc exits normally. Ctrl+C is handled as a keyboard event and returns `AppError::Cancelled`.
+The ordinary CLI signal handler is installed after the TUI dispatch and is not used for this session.
+The coordinator requests worker cancellation and restores the terminal before waiting for remaining workers.
+Cooperative cancellation cannot interrupt an operating-system read that is already blocked.
+
+Unit tests cover scheduling without sleeps, stale reports, editing, selection, preview errors, and rendering with Ratatui's test backend.
+These tests do not establish interactive terminal compatibility on every platform.
+Perform the [manual TUI checks](development.md#interactive-terminal-validation) before a TUI release.
