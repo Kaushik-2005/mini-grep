@@ -15,14 +15,21 @@ CI checks Windows, Linux, and macOS with stable Rust and Rust 1.88.0.
 A manual workflow builds binary archives for Windows x64, Linux x64, macOS Intel, and macOS Apple Silicon.
 The published release contains all four archives and their SHA-256 checksum files.
 Release assets remain available independently of the workflow artifacts' 14-day retention period.
-Package-manager distribution is not configured.
+Windows x64 users can install the released CLI through WinGet.
 See [release and distribution](docs/development.md#release-and-distribution).
 
 Version **0.2.0** includes automatic terminal headings and line numbers,
 cyan headings, green line numbers, cleaner displayed paths, and shorter help.
 See the [current CLI guide](docs/cli-contract.md#cli-reference) for details.
 
+The source checkout also includes an optional terminal user interface (TUI).
+It is unreleased and requires the `tui` feature.
+The v0.2.0 archives, WinGet package, and tagged Cargo installation contain the released CLI.
+See [interactive search](#interactive-search-unreleased) for source-build instructions.
+
 ## Features
+
+The released CLI supports:
 
 - Regex and literal matching with Unicode-aware case options, word matching, whole-line matching, and inversion.
 - Multiple patterns from arguments, UTF-8 files, or stdin.
@@ -39,6 +46,46 @@ See the [current CLI guide](docs/cli-contract.md#cli-reference) for details.
 See the [CLI guide](docs/cli-contract.md#cli-reference) for options, conflicts, and exact behavior.
 
 ## Installation
+
+Choose one installation method.
+
+### Windows with WinGet
+
+Install the published Windows x64 package. Rust and Cargo are not required.
+
+Terminal command (run from repository root or any directory):
+```powershell
+winget install --id Kaushik-2005.mini-grep --exact --source winget
+```
+
+Open a new terminal after installation, then check the version.
+
+Terminal command (run from repository root or any directory):
+```powershell
+mini-grep --version
+```
+
+To upgrade when a newer version is available in the WinGet catalog:
+
+Terminal command (run from repository root or any directory):
+```powershell
+winget upgrade --id Kaushik-2005.mini-grep --exact --source winget
+```
+
+### Cargo from GitHub
+
+Install the released CLI directly from its Git tag.
+This method requires Rust 1.88 or newer, Cargo, and the platform's native build tools.
+
+Terminal command (run from repository root or any directory):
+```powershell
+cargo install --git https://github.com/Kaushik-2005/mini-grep --tag v0.2.0 --locked
+mini-grep --version
+```
+
+The crates.io package named `mini-grep` belongs to a different project. Use the Git URL above.
+Ensure Cargo's binary directory is on `PATH`.
+With default settings, this is `%USERPROFILE%\.cargo\bin` on Windows or `$HOME/.cargo/bin` on Unix-like systems.
 
 ### Download a binary
 
@@ -62,9 +109,7 @@ cargo install --path . --locked --bin mini-grep
 mini-grep --version
 ```
 
-Ensure Cargo's binary directory is on `PATH` to use `mini-grep` from any directory.
-With default settings, this is `%USERPROFILE%\.cargo\bin` on Windows or `$HOME/.cargo/bin` on Unix-like systems.
-Downloaded archives require manual extraction and `PATH` setup.
+Ensure Cargo's binary directory is on `PATH` to use this installation from any directory.
 See [installation and archive verification](docs/development.md#release-and-distribution) for details.
 
 ## Quick start
@@ -113,7 +158,43 @@ Terminal command (run from repository root):
 mini-grep --no-config --files --type rust src
 ```
 
+## Interactive search (unreleased)
+
+Run the TUI from the current source checkout. Standard input and output must both be terminals.
+
+Terminal command (run from repository root):
+```powershell
+cargo run --locked --features tui -- interactive src
+```
+
+Replace `src` with a file or directory. Omit the path to search the current directory.
+Type a regular expression in the query field.
+Search starts after approximately 200 ms without an edit.
+An empty query clears results and the preview.
+
+| Key | Action |
+|---|---|
+| Type or Backspace | Edit the query and schedule a search. |
+| Enter | Request a search immediately. |
+| Up / Down | Select the previous or next result. |
+| Esc | Exit normally. |
+| Ctrl+C | Cancel and exit with status 2. |
+
+The result list shows up to 200 matching lines.
+Selecting a result loads a file preview with up to three lines before and after the selected line.
+Background workers perform search and preview reads.
+Query revisions prevent obsolete search reports from replacing current results.
+
+The TUI currently uses default regex and discovery settings.
+It does not accept the CLI's search flags or load local configuration.
+Binary detection and UTF-8 validation still apply.
+Regex look-around and backreferences are unsupported.
+Cancellation is cooperative; a blocked operating-system read can delay the next search.
+Result and preview line counts are limited, but very long lines can still increase memory use.
+
 ## Commands and configuration
+
+These commands are available in the released CLI:
 
 | Command | Purpose |
 |---|---|
@@ -175,20 +256,22 @@ Terminal command (run from repository root):
 ```powershell
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo test --locked
 cargo test --locked --all-features
 ```
 
 Tests cover matching, input, discovery, configuration, output, errors, and parallel execution.
+With `tui` enabled, tests also cover query editing, scheduling, stale results, navigation, preview reads, and rendering.
 Windows symbolic-link tests require the appropriate system capability.
 See [development](docs/development.md) for contribution rules, test strategy, CI, profiling, and packaging.
 
 ## Planned work
 
-- Optional terminal user interface that reuses the search engine.
+- Further TUI controls and match highlighting.
 - Optional local indexing.
 - Broader workload coverage and further measured performance improvements.
 
-These features are not implemented. See the [planned TUI design](docs/architecture.md#terminal-interface-planned) and [limitations](docs/cli-contract.md#limitations).
+These items are future work. The existing TUI is described in [interactive search](#interactive-search-unreleased).
 
 ## Documentation
 
