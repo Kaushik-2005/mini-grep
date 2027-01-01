@@ -14,3 +14,6 @@ targets = [
 ignore-dev-dependencies = true
 ignore-build-dependencies = false
 ignore-transitive-dependencies = false
+
+[foldhash]
+accepted = ["Zlib"]
