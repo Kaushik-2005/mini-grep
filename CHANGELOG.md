@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0 — Unreleased
+
+### Added
+
+- Optional interactive terminal interface, enabled with the `tui` feature.
+- Live regex search with a 200 ms delay after query edits.
+- Keyboard navigation and file previews around the selected result.
+- Cancellation of obsolete searches and protection against stale results.
+- Tests for query editing, scheduling, navigation, previews, and rendering.
+- WinGet installation and Cargo installation from GitHub.
+
+### Changed
+
+- Update pin-project-lite to 0.2.19.
+- Document interactive behavior, limitations, and installation methods.
+
+### Limitations
+
+- Interactive search requires terminal stdin and stdout.
+- Interactive results are limited to 200 matching lines.
+- The interactive interface uses default search settings.
+- Cancellation cannot interrupt an operating-system read already in progress.
+
 ## 0.2.0 — 2026-11-30
 
 ### Added
